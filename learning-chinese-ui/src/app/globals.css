@@ -1,0 +1,26 @@
+@layer theme, base, antd, components, utilities;
+@import "tailwindcss";
+
+@theme inline {
+  --color-app-canvas: var(--app-canvas);
+  --color-app-surface: var(--app-surface);
+  --color-app-ink: var(--app-ink);
+  --color-app-muted: var(--app-muted);
+  --color-app-border: var(--app-border);
+  --color-app-primary: var(--app-primary);
+  --font-sans: var(--app-font);
+  --text-body: var(--app-type-body);
+  --text-body--line-height: var(--app-type-body-leading);
+  --text-caption: var(--app-type-caption);
+  --text-caption--line-height: var(--app-type-caption-leading);
+  --text-section: var(--app-type-section);
+  --text-section--line-height: var(--app-type-section-leading);
+  --text-title: var(--app-type-title);
+  --text-title--line-height: var(--app-type-title-leading);
+}
+
+@layer base {
+  body {
+    color-scheme: light;
+  }
+}

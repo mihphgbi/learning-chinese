@@ -1,0 +1,35 @@
+Table "app_users" {
+  "id" CHAR(36) [pk]
+  "display_name" VARCHAR(100) [not null]
+  "created_at" TIMESTAMP [not null, default: `CURRENT_TIMESTAMP`]
+}
+
+Table "password_credentials" {
+  "user_id" CHAR(36) [pk]
+  "email" VARCHAR(254) [not null]
+  "password_hash" VARCHAR(255) [not null]
+
+  Indexes {
+    email [unique, name: "uq_password_credentials_email"]
+  }
+}
+
+Table "oauth_identities" {
+  "provider" VARCHAR(16) [not null]
+  "provider_subject" VARCHAR(255) [not null]
+  "user_id" CHAR(36) [not null]
+  "email" VARCHAR(254)
+
+  Checks {
+    `provider IN ('google', 'facebook', 'apple')` [name: 'chk_oauth_provider']
+  }
+
+  Indexes {
+    (provider, provider_subject) [pk]
+    user_id [name: "idx_oauth_identities_user"]
+  }
+}
+
+Ref "fk_password_credentials_user":"app_users"."id" -? "password_credentials"."user_id" [delete: cascade]
+
+Ref "fk_oauth_identities_user":"app_users"."id" <? "oauth_identities"."user_id" [delete: cascade]
