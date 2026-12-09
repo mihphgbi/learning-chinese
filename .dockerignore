@@ -2,6 +2,9 @@
 .idea
 **/.env*
 **/target
+**/.gradle
+/learning-chinese-backend/build
+/learning-chinese-admin-backend/build
 **/.next
 **/node_modules
 **/test-results

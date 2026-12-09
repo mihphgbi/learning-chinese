@@ -1,4 +1,4 @@
-export async function postAuth(action: "login" | "register" | "logout", payload?: object) {
+export async function postAuth(action: "login" | "register" | "logout" | "me/level", payload?: object) {
   const csrfResponse = await fetch("/api/auth/csrf", { cache: "no-store" });
   if (!csrfResponse.ok) {
     throw new Error("Không lấy được mã xác thực biểu mẫu.");

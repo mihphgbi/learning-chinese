@@ -5,7 +5,7 @@ const backendPort = Number(process.env.PLAYWRIGHT_BACKEND_PORT || 8180);
 const frontendPort = Number(process.env.PLAYWRIGHT_FRONTEND_PORT || 3100);
 const backendUrl = `http://127.0.0.1:${backendPort}`;
 const frontendUrl = `http://127.0.0.1:${frontendPort}`;
-const maven = process.platform === "win32" ? ".\\mvnw.cmd" : "sh ./mvnw";
+const gradle = process.platform === "win32" ? ".\\gradlew.bat" : "sh ./gradlew";
 
 export default defineConfig({
   testDir: "./tests",
@@ -13,7 +13,7 @@ export default defineConfig({
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: [
     {
-      command: `${maven} -B -ntp spring-boot:test-run`,
+      command: `${gradle} --no-daemon --console=plain bootTestRun`,
       cwd: resolve("..", "learning-chinese-backend"),
       env: {
         SPRING_PROFILES_ACTIVE: "test",

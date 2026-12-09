@@ -1,26 +1,35 @@
-@layer theme, base, antd, components, utilities;
+@layer theme, base, mui, components, utilities;
 @import "tailwindcss";
+@import "../theme/tailwind.css";
 
-@theme inline {
-  --color-app-canvas: var(--app-canvas);
-  --color-app-surface: var(--app-surface);
-  --color-app-ink: var(--app-ink);
-  --color-app-muted: var(--app-muted);
-  --color-app-border: var(--app-border);
-  --color-app-primary: var(--app-primary);
-  --font-sans: var(--app-font);
-  --text-body: var(--app-type-body);
-  --text-body--line-height: var(--app-type-body-leading);
-  --text-caption: var(--app-type-caption);
-  --text-caption--line-height: var(--app-type-caption-leading);
-  --text-section: var(--app-type-section);
-  --text-section--line-height: var(--app-type-section-leading);
-  --text-title: var(--app-type-title);
-  --text-title--line-height: var(--app-type-title-leading);
+@layer components {
+  .learning-banner {
+    --banner-grid: color-mix(in srgb, var(--app-emphasis-muted) 14%, transparent);
+    background-image:
+      radial-gradient(ellipse at 100% 50%, color-mix(in srgb, var(--app-emphasis-muted) 18%, transparent), transparent 75%),
+      linear-gradient(var(--banner-grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--banner-grid) 1px, transparent 1px);
+    background-size: auto, 28px 28px, 28px 28px;
+  }
+
+  .digital-backdrop {
+    --grid-line: color-mix(in srgb, var(--app-primary) 11%, transparent);
+    background-color: var(--app-canvas);
+    background-image:
+      radial-gradient(ellipse at 12% 0%, color-mix(in srgb, var(--app-primary) 23%, transparent), transparent 64%),
+      radial-gradient(ellipse at 100% 100%, color-mix(in srgb, var(--app-primary) 13%, transparent), transparent 55%),
+      linear-gradient(var(--grid-line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+    background-size: auto, auto, 24px 24px, 24px 24px;
+  }
 }
 
 @layer base {
-  body {
+  :root {
     color-scheme: light;
+  }
+
+  :root:has([data-color-mode="dark"]) {
+    color-scheme: dark;
   }
 }

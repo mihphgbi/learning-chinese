@@ -1,18 +1,138 @@
-import type { ThemeConfig } from "antd";
-import type { CSSProperties } from "react";
+import type { ColorMode } from "./color-mode";
 
-const colors = {
-  canvas: "#f5f7f3",
-  surface: "#ffffff",
-  ink: "#182b22",
-  muted: "#51655a",
-  border: "#d8e1d8",
-  primary: "#286349",
-  success: "#1f7047",
-  danger: "#a32835",
+// The center swatch (400) is sampled from the reference. The other shades use its printed hex codes.
+export const colorSwatches = {
+  charcoal: {
+    100: "#353535",
+    200: "#2C2C2C",
+    300: "#232323",
+    400: "#1A1A1A",
+    500: "#111111",
+    600: "#090909",
+    700: "#000000",
+  },
+  japaneseIndigo: {
+    100: "#285C70",
+    200: "#255468",
+    300: "#224D5F",
+    400: "#0D4659",
+    500: "#1C3E4E",
+    600: "#193746",
+    700: "#16303D",
+  },
+  steelTeal: {
+    100: "#6C9BAD",
+    200: "#6692A4",
+    300: "#60899B",
+    400: "#4E8194",
+    500: "#517380",
+    600: "#486675",
+    700: "#3F5A66",
+  },
+  midGrey: {
+    100: "#AAAAAA",
+    200: "#A1A1A1",
+    300: "#989898",
+    400: "#8F8F8F",
+    500: "#808080",
+    600: "#7E7E7E",
+    700: "#757575",
+  },
+  foggy: {
+    100: "#D6D3BA",
+    200: "#CDCAB2",
+    300: "#C4C2AA",
+    400: "#BBB9A0",
+    500: "#B1AF9A",
+    600: "#A8A692",
+    700: "#9E9C8A",
+  },
+  starDust: {
+    100: "#FFFAF8",
+    200: "#F9F3F1",
+    300: "#F2EDEA",
+    400: "#EEE6E3",
+    500: "#E2DDDA",
+    600: "#D8D3D1",
+    700: "#CECAC8",
+  },
+} as const;
+
+const { charcoal, japaneseIndigo, steelTeal, midGrey, foggy, starDust } = colorSwatches;
+
+export const feedbackSwatches = {
+  butter: "#F4D892",
+  moss: "#C0B05B",
+  palm: "#657652",
+  guava: "#F2B6A3",
+  sunset: "#E89C73",
+  sangria: "#E36559",
+  seabreeze: "#E5E9EB",
+  lagoon: "#94BEBB",
+  odyssey: "#23617E",
+} as const;
+
+const { butter, moss, palm, guava, sunset, sangria, seabreeze, lagoon, odyssey } = feedbackSwatches;
+
+export const palettes = {
+  light: {
+    canvas: starDust[300],
+    surface: starDust[100],
+    ink: charcoal[300],
+    muted: steelTeal[600],
+    border: foggy[100],
+    controlBorder: midGrey[700],
+    primary: odyssey,
+    primaryHover: japaneseIndigo[100],
+    primaryActive: japaneseIndigo[700],
+    onPrimary: starDust[100],
+    toastSurface: seabreeze,
+  },
+  dark: {
+    canvas: charcoal[500],
+    surface: charcoal[400],
+    ink: starDust[300],
+    muted: midGrey[100],
+    border: charcoal[100],
+    controlBorder: midGrey[500],
+    primary: lagoon,
+    primaryHover: seabreeze,
+    primaryActive: steelTeal[100],
+    onPrimary: charcoal[500],
+    toastSurface: charcoal[200],
+  },
 };
 
-const typography = {
+function mixColor(surface: string, tint: string, weight: number): string {
+  const base = parseInt(surface.slice(1), 16);
+  const accent = parseInt(tint.slice(1), 16);
+  const channels = [16, 8, 0].map((shift) => {
+    const baseChannel = (base >> shift) & 255;
+    const accentChannel = (accent >> shift) & 255;
+    return Math.round(baseChannel * (1 - weight) + accentChannel * weight).toString(16).padStart(2, "0");
+  });
+  return `#${channels.join("")}`;
+}
+
+const lightWarning = mixColor(charcoal[300], moss, 0.5);
+const lightError = mixColor(charcoal[300], sangria, 0.65);
+
+export const feedback = {
+  light: {
+    success: { main: palm, surface: mixColor(palettes.light.surface, lagoon, 0.24), border: palm, text: mixColor(charcoal[300], palm, 0.65) },
+    warning: { main: lightWarning, surface: mixColor(palettes.light.surface, butter, 0.5), border: moss, text: lightWarning },
+    error: { main: lightError, surface: mixColor(palettes.light.surface, guava, 0.18), border: sangria, text: lightError },
+    info: { main: odyssey, surface: seabreeze, border: odyssey, text: odyssey },
+  },
+  dark: {
+    success: { main: moss, surface: mixColor(palettes.dark.surface, palm, 0.24), border: moss, text: moss },
+    warning: { main: butter, surface: mixColor(palettes.dark.surface, sunset, 0.13), border: sunset, text: butter },
+    error: { main: sangria, surface: mixColor(palettes.dark.surface, sangria, 0.17), border: sangria, text: guava },
+    info: { main: lagoon, surface: mixColor(palettes.dark.surface, odyssey, 0.32), border: lagoon, text: lagoon },
+  },
+};
+
+export const typography = {
   family: '"Segoe UI", system-ui, sans-serif',
   body: { size: 16, lineHeight: 1.5 },
   caption: { size: 14, lineHeight: 1.5 },
@@ -20,43 +140,66 @@ const typography = {
   title: { size: 32, lineHeight: 1.2 },
 };
 
-export const themeVariables: CSSProperties & Record<`--app-${string}`, string> = {
-  "--app-canvas": colors.canvas,
-  "--app-surface": colors.surface,
-  "--app-ink": colors.ink,
-  "--app-muted": colors.muted,
-  "--app-border": colors.border,
-  "--app-primary": colors.primary,
-  "--app-font": typography.family,
-  "--app-type-body": `${typography.body.size / 16}rem`,
-  "--app-type-body-leading": String(typography.body.lineHeight),
-  "--app-type-caption": `${typography.caption.size / 16}rem`,
-  "--app-type-caption-leading": String(typography.caption.lineHeight),
-  "--app-type-section": `${typography.section.size / 16}rem`,
-  "--app-type-section-leading": String(typography.section.lineHeight),
-  "--app-type-title": `${typography.title.size / 16}rem`,
-  "--app-type-title-leading": String(typography.title.lineHeight),
-};
-
-export const antTheme: ThemeConfig = {
-  token: {
+export function getAntDesignTheme<Seed, Derived>(mode: ColorMode, derive: (seed: Seed) => Derived) {
+  const colors = palettes[mode];
+  const messages = feedback[mode];
+  const token = {
     colorPrimary: colors.primary,
-    colorSuccess: colors.success,
-    colorError: colors.danger,
+    colorPrimaryHover: colors.primaryHover,
+    colorPrimaryActive: colors.primaryActive,
+    colorPrimaryBg: messages.info.surface,
+    colorTextLightSolid: colors.onPrimary,
+    colorTextBase: colors.ink,
     colorText: colors.ink,
     colorTextSecondary: colors.muted,
-    colorBgLayout: colors.canvas,
+    colorTextDisabled: colors.muted,
+    colorBgBase: colors.canvas,
     colorBgContainer: colors.surface,
+    colorBgContainerDisabled: colors.canvas,
     colorBorder: colors.border,
-    colorBorderSecondary: colors.border,
+    colorError: messages.error.main,
+    colorErrorBg: messages.error.surface,
+    colorErrorBorder: messages.error.border,
+    colorInfo: messages.info.main,
+    colorInfoBg: messages.info.surface,
     fontFamily: typography.family,
     fontSize: typography.body.size,
     lineHeight: typography.body.lineHeight,
-    fontSizeSM: typography.caption.size,
-    lineHeightSM: typography.caption.lineHeight,
-    fontSizeLG: typography.section.size,
-    lineHeightLG: typography.section.lineHeight,
-    fontSizeHeading1: typography.title.size,
-    lineHeightHeading1: typography.title.lineHeight,
-  },
-};
+    borderRadius: 10,
+    controlHeightLG: 44,
+  };
+
+  return {
+    token,
+    // Preserve the explicit palette for each mode after Ant Design derives its tokens.
+    algorithm: (seed: Seed) => ({ ...derive(seed), ...token }),
+  };
+}
+
+export function getThemeVariables(mode: ColorMode): Record<`--app-${string}`, string> & { colorScheme: ColorMode } {
+  const colors = palettes[mode];
+  return {
+    colorScheme: mode,
+    "--app-canvas": colors.canvas,
+    "--app-surface": colors.surface,
+    "--app-ink": colors.ink,
+    "--app-muted": colors.muted,
+    "--app-border": colors.border,
+    "--app-primary": colors.primary,
+    "--app-on-primary": colors.onPrimary,
+    "--app-accent-surface": feedback[mode].info.surface,
+    "--app-emphasis-surface": japaneseIndigo[700],
+    "--app-emphasis-ink": starDust[100],
+    "--app-emphasis-muted": lagoon,
+    "--app-apple-logo": mode === "dark" ? "#FFFFFF" : charcoal[700],
+    "--app-font": typography.family,
+    "--app-type-body": `${typography.body.size / 16}rem`,
+    "--app-type-body-leading": String(typography.body.lineHeight),
+    "--app-type-caption": `${typography.caption.size / 16}rem`,
+    "--app-type-caption-leading": String(typography.caption.lineHeight),
+    "--app-type-section": `${typography.section.size / 16}rem`,
+    "--app-type-section-leading": String(typography.section.lineHeight),
+    "--app-type-title": `${typography.title.size / 16}rem`,
+    "--app-type-title-leading": String(typography.title.lineHeight),
+  };
+}

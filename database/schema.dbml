@@ -1,35 +1,215 @@
+Table "user_levels" {
+  "id" SMALLINT [pk]
+  "code" VARCHAR(16) [not null]
+  "sort_order" SMALLINT [not null]
+
+  Indexes {
+    code [unique, name: "uq_user_levels_code"]
+    sort_order [unique, name: "uq_user_levels_sort_order"]
+  }
+}
+
 Table "app_users" {
   "id" CHAR(36) [pk]
   "display_name" VARCHAR(100) [not null]
   "created_at" TIMESTAMP [not null, default: `CURRENT_TIMESTAMP`]
-}
-
-Table "password_credentials" {
-  "user_id" CHAR(36) [pk]
-  "email" VARCHAR(254) [not null]
-  "password_hash" VARCHAR(255) [not null]
-
-  Indexes {
-    email [unique, name: "uq_password_credentials_email"]
-  }
-}
-
-Table "oauth_identities" {
   "provider" VARCHAR(16) [not null]
   "provider_subject" VARCHAR(255) [not null]
-  "user_id" CHAR(36) [not null]
   "email" VARCHAR(254)
+  "password_hash" VARCHAR(255)
+  "level_id" SMALLINT
 
   Checks {
-    `provider IN ('google', 'facebook', 'apple')` [name: 'chk_oauth_provider']
+    `(provider = 'system' AND email IS NOT NULL AND password_hash IS NOT NULL AND provider_subject = email)
+        OR (provider IN ('google', 'facebook', 'apple') AND password_hash IS NULL)` [name: 'chk_app_users_auth']
   }
 
   Indexes {
-    (provider, provider_subject) [pk]
-    user_id [name: "idx_oauth_identities_user"]
+    (provider, provider_subject) [unique, name: "uq_app_users_identity"]
   }
 }
 
-Ref "fk_password_credentials_user":"app_users"."id" -? "password_credentials"."user_id" [delete: cascade]
+Table "SPRING_SESSION" {
+  "PRIMARY_ID" CHAR(36) [pk]
+  "SESSION_ID" CHAR(36) [not null]
+  "CREATION_TIME" BIGINT [not null]
+  "LAST_ACCESS_TIME" BIGINT [not null]
+  "MAX_INACTIVE_INTERVAL" INT [not null]
+  "EXPIRY_TIME" BIGINT [not null]
+  "PRINCIPAL_NAME" VARCHAR(100)
 
-Ref "fk_oauth_identities_user":"app_users"."id" <? "oauth_identities"."user_id" [delete: cascade]
+  Indexes {
+    SESSION_ID [unique, name: "uq_spring_session_id"]
+    EXPIRY_TIME [name: "idx_spring_session_expiry"]
+    PRINCIPAL_NAME [name: "idx_spring_session_principal"]
+  }
+}
+
+Table "SPRING_SESSION_ATTRIBUTES" {
+  "SESSION_PRIMARY_ID" CHAR(36) [not null]
+  "ATTRIBUTE_NAME" VARCHAR(200) [not null]
+  "ATTRIBUTE_BYTES" BLOB [not null]
+
+  Indexes {
+    (SESSION_PRIMARY_ID, ATTRIBUTE_NAME) [pk]
+  }
+}
+
+Table "admin_users" {
+  "id" CHAR(36) [pk]
+  "email" VARCHAR(254) [not null]
+  "display_name" VARCHAR(100) [not null]
+  "password_hash" VARCHAR(255) [not null]
+  "created_at" TIMESTAMP [not null, default: `CURRENT_TIMESTAMP`]
+
+  Indexes {
+    email [unique, name: "uq_admin_users_email"]
+  }
+}
+
+Table "ADMIN_SPRING_SESSION" {
+  "PRIMARY_ID" CHAR(36) [pk]
+  "SESSION_ID" CHAR(36) [not null]
+  "CREATION_TIME" BIGINT [not null]
+  "LAST_ACCESS_TIME" BIGINT [not null]
+  "MAX_INACTIVE_INTERVAL" INT [not null]
+  "EXPIRY_TIME" BIGINT [not null]
+  "PRINCIPAL_NAME" VARCHAR(100)
+
+  Indexes {
+    SESSION_ID [unique, name: "uq_admin_spring_session_id"]
+    EXPIRY_TIME [name: "idx_admin_spring_session_expiry"]
+    PRINCIPAL_NAME [name: "idx_admin_spring_session_principal"]
+  }
+}
+
+Table "ADMIN_SPRING_SESSION_ATTRIBUTES" {
+  "SESSION_PRIMARY_ID" CHAR(36) [not null]
+  "ATTRIBUTE_NAME" VARCHAR(200) [not null]
+  "ATTRIBUTE_BYTES" BLOB [not null]
+
+  Indexes {
+    (SESSION_PRIMARY_ID, ATTRIBUTE_NAME) [pk]
+  }
+}
+
+Table "vocabulary" {
+  "id" BIGINT [pk, increment]
+  "level_id" SMALLINT [not null]
+  "hanzi" VARCHAR(100) [not null]
+  "pinyin" VARCHAR(255) [not null]
+  "meaning_vi" TEXT [not null]
+  "status" VARCHAR(16) [not null, default: 'DRAFT']
+
+  Checks {
+    `status IN ('DRAFT', 'PUBLISHED')` [name: 'chk_vocabulary_status']
+  }
+
+  Indexes {
+    (level_id, status) [name: "idx_vocabulary_level_status"]
+  }
+}
+
+Table "sentences" {
+  "id" BIGINT [pk, increment]
+  "text_zh" TEXT [not null]
+  "translation_vi" TEXT [not null]
+  "status" VARCHAR(16) [not null, default: 'DRAFT']
+
+  Checks {
+    `status IN ('DRAFT', 'PUBLISHED')` [name: 'chk_sentences_status']
+  }
+}
+
+Table "sentence_vocabulary" {
+  "sentence_id" BIGINT [not null]
+  "vocabulary_id" BIGINT [not null]
+  "start_index" INT [not null]
+  "end_index" INT [not null]
+
+  Checks {
+    `start_index >= 0 AND end_index > start_index` [name: 'chk_sentence_vocabulary_range']
+  }
+
+  Indexes {
+    (sentence_id, vocabulary_id, start_index) [pk]
+    (vocabulary_id, sentence_id) [name: "idx_sentence_vocabulary_word"]
+  }
+}
+
+Table "practice_sessions" {
+  "id" BIGINT [pk, increment]
+  "user_id" CHAR(36) [not null]
+  "level_id" SMALLINT [not null]
+  "created_at" TIMESTAMP [not null, default: `CURRENT_TIMESTAMP`]
+  "submitted_at" TIMESTAMP
+
+  Checks {
+    `submitted_at >= created_at` [name: 'chk_practice_sessions_dates']
+  }
+
+  Indexes {
+    (user_id, created_at) [name: "idx_practice_sessions_user_created"]
+  }
+}
+
+Table "practice_questions" {
+  "id" BIGINT [pk, increment]
+  "session_id" BIGINT [not null]
+  "position" INT [not null]
+  "type" VARCHAR(20) [not null]
+  "source" VARCHAR(16) [not null]
+  "vocabulary_id" BIGINT
+  "prompt" TEXT [not null]
+  "options" JSON
+  "answer_key" JSON
+  "rubric" JSON
+  "max_score" DECIMAL(7,2) [not null]
+
+  Checks {
+    `position > 0` [name: 'chk_practice_questions_position']
+    `source IN ('RULE_BASED', 'AI')` [name: 'chk_practice_questions_source']
+    `(type = 'FILL_IN_BLANK' AND answer_key IS NOT NULL)
+        OR (type = 'MULTIPLE_CHOICE' AND options IS NOT NULL AND answer_key IS NOT NULL)
+        OR (type = 'WRITING' AND options IS NULL AND rubric IS NOT NULL)` [name: 'chk_practice_questions_payload']
+    `max_score > 0` [name: 'chk_practice_questions_max_score']
+  }
+
+  Indexes {
+    (session_id, position) [unique, name: "uq_practice_questions_position"]
+  }
+}
+
+Table "practice_answers" {
+  "question_id" BIGINT [pk]
+  "response" TEXT [not null]
+  "score" DECIMAL(7,2)
+  "feedback" TEXT
+  "answered_at" TIMESTAMP [not null, default: `CURRENT_TIMESTAMP`]
+
+  Checks {
+    `score >= 0` [name: 'chk_practice_answers_score']
+  }
+}
+
+Ref "fk_app_users_level":"user_levels"."id" ?<? "app_users"."level_id"
+
+Ref "fk_spring_session_attributes_session":"SPRING_SESSION"."PRIMARY_ID" <? "SPRING_SESSION_ATTRIBUTES"."SESSION_PRIMARY_ID" [delete: cascade]
+
+Ref "fk_admin_spring_session_attributes_session":"ADMIN_SPRING_SESSION"."PRIMARY_ID" <? "ADMIN_SPRING_SESSION_ATTRIBUTES"."SESSION_PRIMARY_ID" [delete: cascade]
+
+Ref "fk_vocabulary_level":"user_levels"."id" <? "vocabulary"."level_id"
+
+Ref "fk_sentence_vocabulary_sentence":"sentences"."id" <? "sentence_vocabulary"."sentence_id" [delete: cascade]
+
+Ref "fk_sentence_vocabulary_word":"vocabulary"."id" <? "sentence_vocabulary"."vocabulary_id" [delete: cascade]
+
+Ref "fk_practice_sessions_user":"app_users"."id" <? "practice_sessions"."user_id"
+
+Ref "fk_practice_sessions_level":"user_levels"."id" <? "practice_sessions"."level_id"
+
+Ref "fk_practice_questions_session":"practice_sessions"."id" <? "practice_questions"."session_id" [delete: cascade]
+
+Ref "fk_practice_questions_word":"vocabulary"."id" ?<? "practice_questions"."vocabulary_id" [delete: set null]
+
+Ref "fk_practice_answers_question":"practice_questions"."id" -? "practice_answers"."question_id" [delete: cascade]

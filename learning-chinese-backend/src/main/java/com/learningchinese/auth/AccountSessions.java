@@ -21,6 +21,7 @@ class AccountSessions {
 
     void signIn(String userId, HttpServletRequest request, HttpServletResponse response) {
         clear(request);
+        request.getSession().setMaxInactiveInterval(-1);
         var context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(userId, null, List.of()));
         SecurityContextHolder.setContext(context);

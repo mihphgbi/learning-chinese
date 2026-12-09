@@ -1,12 +1,20 @@
-FROM node:24-bookworm-slim AS build
+FROM node:24-bookworm-slim AS source
 WORKDIR /app
 
 COPY learning-chinese-ui/package.json learning-chinese-ui/package-lock.json ./
 RUN npm ci
-COPY learning-chinese-ui/ ./
+COPY --chown=node:node learning-chinese-ui/ ./
 
 ARG BACKEND_URL=http://backend:8080
-ENV BACKEND_URL=${BACKEND_URL} NEXT_STANDALONE=1 NEXT_TELEMETRY_DISABLED=1
+ENV BACKEND_URL=${BACKEND_URL} NEXT_TELEMETRY_DISABLED=1
+
+FROM source AS development
+RUN chown node:node /app
+USER node
+CMD ["npm", "run", "dev", "--", "--hostname", "0.0.0.0"]
+
+FROM source AS build
+ENV NEXT_STANDALONE=1
 RUN mkdir -p public && npm run build
 
 FROM node:24-bookworm-slim

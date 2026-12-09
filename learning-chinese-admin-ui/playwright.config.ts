@@ -1,0 +1,44 @@
+import { defineConfig, devices } from "@playwright/test";
+import { resolve } from "node:path";
+
+const host = "127.0.0.1";
+const backendPort = 8181;
+const frontendPort = 3101;
+const backendUrl = `http://${host}:${backendPort}`;
+const frontendUrl = `http://${host}:${frontendPort}`;
+const gradle = process.platform === "win32" ? ".\\gradlew.bat" : "sh ./gradlew";
+
+export const adminTestEmail = "admin@example.test";
+export const adminTestPassword = "admin-test-password";
+
+export default defineConfig({
+  testDir: "./tests",
+  use: { baseURL: frontendUrl },
+  projects: [
+    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
+    { name: "mobile", use: { ...devices["Pixel 7"], defaultBrowserType: "chromium" } },
+  ],
+  webServer: [
+    {
+      command: `${gradle} --no-daemon --console=plain bootTestRun`,
+      cwd: resolve("..", "learning-chinese-admin-backend"),
+      env: {
+        SPRING_PROFILES_ACTIVE: "test",
+        SERVER_ADDRESS: host,
+        SERVER_PORT: String(backendPort),
+        ADMIN_BOOTSTRAP_EMAIL: adminTestEmail,
+        ADMIN_BOOTSTRAP_PASSWORD: adminTestPassword,
+      },
+      url: `${backendUrl}/actuator/health`,
+      stdout: "pipe",
+      timeout: 120_000,
+    },
+    {
+      command: `npm run build && next start --hostname ${host} --port ${frontendPort}`,
+      env: { ADMIN_BACKEND_URL: backendUrl, NEXT_TELEMETRY_DISABLED: "1" },
+      url: `${frontendUrl}/login`,
+      stdout: "pipe",
+      timeout: 120_000,
+    },
+  ],
+});

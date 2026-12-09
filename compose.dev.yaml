@@ -1,0 +1,48 @@
+name: learning-chinese-dev
+
+services:
+  backend:
+    build:
+      target: development
+    init: true
+    develop:
+      watch:
+        - action: sync+restart
+          path: ./learning-chinese-backend/src/main
+          target: /workspace/learning-chinese-backend/src/main
+        - action: sync+restart
+          path: ./database/migration
+          target: /workspace/database/migration
+        - action: sync+restart
+          path: ./database/queries
+          target: /workspace/database/queries
+        - action: rebuild
+          path: ./learning-chinese-backend/build.gradle
+        - action: rebuild
+          path: ./learning-chinese-backend/settings.gradle
+        - action: rebuild
+          path: ./learning-chinese-backend/gradle
+        - action: rebuild
+          path: ./learning-chinese-backend/gradlew
+        - action: rebuild
+          path: ./learning-chinese-backend/Dockerfile
+
+  frontend:
+    build:
+      target: development
+    init: true
+    develop:
+      watch:
+        - action: sync
+          path: ./learning-chinese-ui
+          target: /app
+          ignore:
+            - package.json
+            - package-lock.json
+            - Dockerfile
+        - action: rebuild
+          path: ./learning-chinese-ui/package.json
+        - action: rebuild
+          path: ./learning-chinese-ui/package-lock.json
+        - action: rebuild
+          path: ./learning-chinese-ui/Dockerfile

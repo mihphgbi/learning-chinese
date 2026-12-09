@@ -8,6 +8,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 import org.springframework.dao.DuplicateKeyException;
@@ -73,6 +75,24 @@ class AuthController {
         return accounts.findProfile(principal.getName())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
     }
+
+    @GetMapping("/levels")
+    List<AuthAccounts.Level> levels() {
+        return accounts.listLevels();
+    }
+
+    @PostMapping("/me/level")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void updateLevel(Principal principal, @Valid @RequestBody LevelSelection selection) {
+        if (!accounts.levelExists(selection.levelId())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+        if (!accounts.updateLevel(principal.getName(), selection.levelId())) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        }
+    }
+
+    record LevelSelection(@NotNull @Positive Integer levelId) { }
 
     record Registration(
             @NotBlank @Size(max = 100) String displayName,
