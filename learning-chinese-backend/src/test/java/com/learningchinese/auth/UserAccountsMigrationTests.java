@@ -3,10 +3,11 @@ package com.learningchinese.auth;
 import java.sql.SQLException;
 import java.util.UUID;
 
-import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.jdbc.datasource.init.ScriptUtils;
 import org.springframework.security.crypto.password.Pbkdf2PasswordEncoder;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -23,9 +24,10 @@ class UserAccountsMigrationTests {
         var formId = UUID.randomUUID().toString();
         var socialId = UUID.randomUUID().toString();
 
-        // Keep the in-memory database open across both Flyway runs.
+        // Keep the in-memory database open while applying the SQL and checking the accounts.
         try (var connection = source.getConnection()) {
-            Flyway.configure().dataSource(source).target("2").load().migrate();
+            ScriptUtils.executeSqlScript(connection, new ClassPathResource("db/migration/V1__create_auth_tables.sql"));
+            ScriptUtils.executeSqlScript(connection, new ClassPathResource("db/migration/V2__create_session_tables.sql"));
             jdbc.sql("INSERT INTO app_users (id, display_name) VALUES (?, ?), (?, ?)")
                     .params(formId, "Form user", socialId, "Social user").update();
             jdbc.sql("INSERT INTO password_credentials (user_id, email, password_hash) VALUES (?, ?, ?)")
@@ -33,7 +35,8 @@ class UserAccountsMigrationTests {
             jdbc.sql("INSERT INTO oauth_identities (provider, provider_subject, user_id, email) VALUES (?, ?, ?, ?)")
                     .params("google", "existing-subject", socialId, "learner@example.com").update();
 
-            Flyway.configure().dataSource(source).load().migrate();
+            ScriptUtils.executeSqlScript(connection,
+                    new ClassPathResource("db/migration/V3__consolidate_user_accounts_and_add_levels.sql"));
             var accounts = new AuthAccounts(jdbc, passwords);
             var profile = accounts.authenticate("LEARNER@example.com", "legacy-password").orElseThrow();
 

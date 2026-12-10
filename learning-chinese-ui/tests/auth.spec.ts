@@ -286,23 +286,47 @@ test("shares the responsive account layout and dark mode across both pages", asy
 
 test("requires onboarding and reflows learning and practice in light and dark mode", async ({ page }) => {
   const displayName = "MinhAnh".repeat(12);
+  const email = `learner-${randomUUID()}@example.com`;
+  const password = "TiengTrung2026!";
   await page.goto("/luyen-tap/on-tu-vung");
   await expect(page).toHaveURL("/login");
   expect((await page.request.get("/api/auth/levels")).status()).toBe(401);
   await page.goto("/register");
   await page.getByLabel("Tên hiển thị").fill(displayName);
-  await page.getByLabel("Email").fill(`learner-${randomUUID()}@example.com`);
-  await page.getByLabel("Mật khẩu", { exact: true }).fill("TiengTrung2026!");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Tạo tài khoản" }).click();
+  await expect(page).toHaveURL("/");
+  await page.getByRole("button", { name: "Đăng xuất" }).click();
+  await expect(page).toHaveURL("/login");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Đăng nhập" }).click();
   await expect(page).toHaveURL("/");
   await page.goto("/luyen-tap");
   await expect(page).toHaveURL("/");
 
   const greeting = page.getByRole("region", { name: `Chào ${displayName}` });
   const save = page.getByRole("button", { name: "Lưu và tiếp tục" });
+  const hsk9 = page.getByRole("radio", { name: "HSK9", exact: true });
+  const scripts = Promise.withResolvers<void>();
+  await page.route(/\/_next\/static\/.*\.js(?:\?|$)/, async (route) => {
+    await scripts.promise;
+    await route.continue();
+  });
+  try {
+    await page.reload({ waitUntil: "commit" });
+    await expect(hsk9).toBeDisabled();
+  } finally {
+    scripts.resolve();
+    await page.unrouteAll({ behavior: "wait" });
+  }
+
+  await expect(hsk9).toBeEnabled();
   await expect(page.getByRole("radio")).toHaveCount(9);
   await expect(save).toBeDisabled();
-  await expect(greeting).toHaveCSS("background-color", "rgb(22, 48, 61)");
+  await expect(greeting).toHaveCSS("background-image", "none");
+  await expect(greeting).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
 
   for (const width of [320, 360, 768, 1280]) {
     await page.setViewportSize({ width, height: 800 });
@@ -316,7 +340,7 @@ test("requires onboarding and reflows learning and practice in light and dark mo
   });
   expect(invalid.status()).toBe(400);
 
-  await page.getByRole("radio", { name: "HSK9", exact: true }).check();
+  await hsk9.check();
   await expect(save).toHaveCSS("background-color", "rgb(35, 97, 126)");
   await page.getByRole("switch", { name: "Chế độ tối" }).click();
   await expect(save).toHaveCSS("background-color", "rgb(148, 190, 187)");

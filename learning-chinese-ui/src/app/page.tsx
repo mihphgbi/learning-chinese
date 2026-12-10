@@ -20,37 +20,30 @@ export default async function Home() {
   return (
     <PageContainer>
       <div className="grid gap-6 py-5 sm:gap-8 sm:py-8">
-        <div className="flex justify-end">
+        <section aria-labelledby="home-greeting" className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 flex-[1_1_13rem]">
+            <h1 id="home-greeting" className="wrap-anywhere text-title font-bold">Chào {displayName}</h1>
+            {level && <p className="mt-1 text-caption text-app-muted">Trình độ hiện tại <span className="font-semibold text-app-primary">{level.code}</span></p>}
+          </div>
           <SignOut />
-        </div>
+        </section>
 
-        <div className={level ? "grid gap-7" : "grid items-start gap-5 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]"}>
-          <section aria-labelledby="home-greeting" className="learning-banner relative isolate overflow-hidden rounded-2xl border border-app-border bg-app-emphasis-surface p-5 text-app-emphasis-ink sm:p-8">
-            <div className="relative z-10 min-w-0 md:pr-16">
-              {level && <p className="mb-3 inline-flex rounded-full border border-app-emphasis-muted/50 px-3 py-1 text-caption font-semibold text-app-emphasis-muted">{level.code}</p>}
-              <h1 id="home-greeting" className="wrap-anywhere text-title font-bold tracking-tight">Chào {displayName}</h1>
-              <p className="mt-2 max-w-md text-body text-app-emphasis-ink">
-                {level ? "Bạn muốn học gì hôm nay?" : "Chọn trình độ để bắt đầu học tiếng Trung theo đúng mức của bạn."}
-              </p>
+        {level ? (
+          <section aria-labelledby="study-title">
+            <h2 id="study-title" className="mb-4 text-section font-bold">Hoạt động học tập</h2>
+            <div className="grid gap-3 md:grid-cols-3 md:gap-4">
+              <FeatureCard title="Bài học" description="Học kiến thức mới theo trình độ của bạn." icon={<AutoStoriesOutlined />} />
+              <FeatureCard title="Luyện tập" description="Chọn dạng bài thực hành và ôn lại kiến thức." icon={<BoltOutlined />} href="/luyen-tap" />
+              <FeatureCard title="Luyện khẩu ngữ" description="Thực hành nói tiếng Trung theo tình huống." icon={<MicNoneOutlined />} />
             </div>
-            <span aria-hidden="true" lang="zh-Hans" className="absolute bottom-6 right-8 hidden rounded-xl border border-app-emphasis-muted/35 px-4 py-2 text-title font-semibold text-app-emphasis-muted md:block">学</span>
           </section>
-
-          {level ? (
-            <section aria-labelledby="study-title">
-              <h2 id="study-title" className="mb-4 text-section font-bold">Hoạt động học tập</h2>
-              <div className="grid gap-3 md:grid-cols-3 md:gap-4">
-                <FeatureCard title="Bài học" description="Học kiến thức mới theo trình độ của bạn." icon={<AutoStoriesOutlined />} />
-                <FeatureCard title="Luyện tập" description="Chọn dạng bài thực hành và ôn lại kiến thức." icon={<BoltOutlined />} href="/luyen-tap" />
-                <FeatureCard title="Luyện khẩu ngữ" description="Thực hành nói tiếng Trung theo tình huống." icon={<MicNoneOutlined />} />
-              </div>
-            </section>
-          ) : levels?.length ? (
+        ) : levels?.length ? (
+          <div className="w-full max-w-xl">
             <LevelPicker levels={levels} />
-          ) : (
-            <p role="alert" className="rounded-2xl border border-app-border bg-app-surface p-5 text-app-ink">Chưa tải được danh sách trình độ. Vui lòng tải lại trang để thử lại.</p>
-          )}
-        </div>
+          </div>
+        ) : (
+          <p role="alert" className="rounded-2xl border border-app-border bg-app-surface p-5 text-app-ink">Chưa tải được danh sách trình độ. Vui lòng tải lại trang để thử lại.</p>
+        )}
       </div>
     </PageContainer>
   );

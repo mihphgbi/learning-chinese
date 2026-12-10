@@ -4,8 +4,8 @@ WORKDIR /workspace
 COPY learning-chinese-admin-backend/gradlew learning-chinese-admin-backend/build.gradle learning-chinese-admin-backend/settings.gradle learning-chinese-admin-backend/
 COPY learning-chinese-admin-backend/gradle learning-chinese-admin-backend/gradle
 COPY learning-chinese-admin-backend/src/main learning-chinese-admin-backend/src/main
-COPY database/migration database/migration
 COPY database/queries/admin database/queries/admin
+COPY database/queries/auth/list-user-levels.sql database/queries/auth/
 
 WORKDIR /workspace/learning-chinese-admin-backend
 RUN sh ./gradlew --no-daemon bootJar

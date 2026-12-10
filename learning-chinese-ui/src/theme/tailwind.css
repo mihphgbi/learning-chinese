@@ -7,9 +7,6 @@
   --color-app-primary: var(--app-primary);
   --color-app-on-primary: var(--app-on-primary);
   --color-app-accent-surface: var(--app-accent-surface);
-  --color-app-emphasis-surface: var(--app-emphasis-surface);
-  --color-app-emphasis-ink: var(--app-emphasis-ink);
-  --color-app-emphasis-muted: var(--app-emphasis-muted);
   --font-sans: var(--app-font);
   --text-body: var(--app-type-body);
   --text-body--line-height: var(--app-type-body-leading);

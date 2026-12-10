@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { adminTestEmail, adminTestPassword } from "../playwright.config";
+import { adminTestPassword, adminTestUsername } from "../playwright.config";
 
 test("requires an admin session, signs in and signs out", async ({ page, context }) => {
   await context.addCookies([{ name: "LC_SESSION", value: "learner-session", url: "http://127.0.0.1:3101" }]);
@@ -8,11 +8,11 @@ test("requires an admin session, signs in and signs out", async ({ page, context
   await expect(page.getByRole("heading", { name: "Đăng nhập quản trị" })).toBeVisible();
 
   await page.getByRole("button", { name: "Đăng nhập" }).click();
-  await expect(page.getByText("Nhập email quản trị.")).toBeVisible();
-  await page.getByLabel("Email").fill(adminTestEmail.toUpperCase());
+  await expect(page.getByText("Nhập tên đăng nhập quản trị hợp lệ.")).toBeVisible();
+  await page.getByLabel("Tên đăng nhập").fill(adminTestUsername.toUpperCase());
   await page.getByLabel("Mật khẩu").fill("incorrect-password");
   await page.getByRole("button", { name: "Đăng nhập" }).click();
-  await expect(page.getByRole("main").getByRole("alert")).toContainText("Email hoặc mật khẩu không đúng.");
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("Tên đăng nhập hoặc mật khẩu không đúng.");
 
   const anonymousSession = (await context.cookies()).find((cookie) => cookie.name === "LC_ADMIN_SESSION");
   expect(anonymousSession).toBeDefined();
@@ -20,7 +20,7 @@ test("requires an admin session, signs in and signs out", async ({ page, context
   await page.getByLabel("Mật khẩu").fill(adminTestPassword);
   await page.getByRole("button", { name: "Đăng nhập" }).click();
   await expect(page.getByRole("heading", { name: "Trang quản trị" })).toBeVisible();
-  await expect(page.getByText(adminTestEmail)).toBeVisible();
+  await expect(page.getByText(adminTestUsername)).toBeVisible();
   const adminSession = (await context.cookies()).find((cookie) => cookie.name === "LC_ADMIN_SESSION");
   expect(adminSession).toMatchObject({ httpOnly: true, sameSite: "Lax" });
   expect(adminSession?.value).not.toBe(anonymousSession?.value);
@@ -48,7 +48,7 @@ test("keeps dark mode and fits the viewport", async ({ page }) => {
 
 test("rejects login without a CSRF token", async ({ request }) => {
   const response = await request.post("/api/admin/auth/login", {
-    form: { email: adminTestEmail, password: adminTestPassword },
+    form: { username: adminTestUsername, password: adminTestPassword },
   });
   expect(response.status()).toBe(403);
 });

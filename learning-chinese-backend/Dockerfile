@@ -4,7 +4,6 @@ WORKDIR /workspace
 COPY learning-chinese-backend/gradlew learning-chinese-backend/build.gradle learning-chinese-backend/settings.gradle learning-chinese-backend/
 COPY learning-chinese-backend/gradle learning-chinese-backend/gradle
 COPY learning-chinese-backend/src/main learning-chinese-backend/src/main
-COPY database/migration database/migration
 COPY database/queries database/queries
 
 WORKDIR /workspace/learning-chinese-backend

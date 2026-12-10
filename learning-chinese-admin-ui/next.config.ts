@@ -10,10 +10,10 @@ const nextConfig: NextConfig = {
   experimental: { agentUpgrade: false },
   async rewrites() {
     const backend = process.env.ADMIN_BACKEND_URL || "http://127.0.0.1:8081";
-    return [{
-      source: "/api/admin/auth/:path*",
-      destination: new URL("/api/admin/auth/:path*", backend).toString(),
-    }];
+    return ["/api/admin/auth/:path*", "/api/admin/vocabulary/:path*"].map((source) => ({
+      source,
+      destination: new URL(source, backend).toString(),
+    }));
   },
 };
 

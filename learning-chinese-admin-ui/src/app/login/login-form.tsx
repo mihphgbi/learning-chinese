@@ -4,22 +4,22 @@ import { Alert, Button, Form, Input } from "antd";
 import { useState } from "react";
 import { adminUnavailableMessage, submitAdminAuth } from "../../lib/auth-client";
 
-type Credentials = { email: string; password: string };
+type Credentials = { username: string; password: string };
 
 export function LoginForm() {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
 
-  async function signIn({ email, password }: Credentials) {
+  async function signIn({ username, password }: Credentials) {
     setPending(true);
     setError("");
     try {
-      const response = await submitAdminAuth("login", new URLSearchParams({ email: email.trim(), password }));
+      const response = await submitAdminAuth("login", new URLSearchParams({ username: username.trim(), password }));
       if (response.ok) {
         window.location.replace("/");
         return;
       }
-      setError(response.status === 401 ? "Email hoặc mật khẩu không đúng." : adminUnavailableMessage);
+      setError(response.status === 401 ? "Tên đăng nhập hoặc mật khẩu không đúng." : adminUnavailableMessage);
     } catch {
       setError(adminUnavailableMessage);
     }
@@ -28,11 +28,10 @@ export function LoginForm() {
 
   return (
     <Form<Credentials> layout="vertical" size="large" onFinish={signIn} requiredMark={false} disabled={pending}>
-      <Form.Item name="email" label="Email" rules={[
-        { required: true, message: "Nhập email quản trị." },
-        { type: "email", max: 254, transform: (value?: string) => value?.trim(), message: "Nhập địa chỉ email hợp lệ." },
+      <Form.Item name="username" label="Tên đăng nhập" rules={[
+        { required: true, max: 254, transform: (value?: string) => value?.trim(), message: "Nhập tên đăng nhập quản trị hợp lệ." },
       ]}>
-        <Input type="email" autoComplete="username" />
+        <Input autoComplete="username" autoCapitalize="none" spellCheck={false} />
       </Form.Item>
       <Form.Item name="password" label="Mật khẩu" rules={[{ required: true, message: "Nhập mật khẩu." }]}>
         <Input.Password autoComplete="current-password" />

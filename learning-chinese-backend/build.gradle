@@ -21,11 +21,9 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-webmvc'
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
     implementation 'org.springframework.boot:spring-boot-starter-jdbc'
-    implementation 'org.springframework.boot:spring-boot-starter-flyway'
     implementation 'org.springframework.boot:spring-boot-starter-security-oauth2-client'
-    implementation 'org.springframework.boot:spring-boot-starter-session-jdbc'
+    implementation 'org.springframework.boot:spring-boot-starter-session-data-redis'
     implementation 'org.springframework.boot:spring-boot-starter-validation'
-    runtimeOnly 'org.flywaydb:flyway-mysql'
     runtimeOnly 'com.mysql:mysql-connector-j'
 
     testImplementation 'org.springframework.boot:spring-boot-test'
@@ -36,11 +34,29 @@ dependencies {
 
 tasks.named('processResources') {
     from('../database') {
-        include 'migration/**/*.sql', 'queries/**/*.sql'
+        include 'queries/auth/*.sql'
+        into 'db'
+    }
+}
+
+tasks.named('processTestResources') {
+    from('../database') {
+        include 'schema.sql', 'seed.sql', 'migration/V1__*.sql', 'migration/V2__*.sql', 'migration/V3__*.sql'
         into 'db'
     }
 }
 
 tasks.named('test') {
     useJUnitPlatform()
+    inputs.property('redisIntegrationEnabled', providers.environmentVariable('TEST_REDIS_URL')
+            .map { !it.isEmpty() }.orElse(false))
+}
+
+tasks.register('copyLearnerSessions', JavaExec) {
+    group = 'database'
+    description = 'Copy the V7 learner session export from stdin to local Redis.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = file('../database/migration/CopyLearnerSessions.java').absolutePath
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    standardInput = System.in
 }

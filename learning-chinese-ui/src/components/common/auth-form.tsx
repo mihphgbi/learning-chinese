@@ -8,6 +8,7 @@ import VisibilityOff from "@mui/icons-material/VisibilityOff";
 import { Alert, Button, Divider, IconButton, InputAdornment, TextField, Typography, type TextFieldProps } from "@mui/material";
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { postAuth } from "../../lib/auth";
+import { useHydrated } from "./use-hydrated";
 
 const providers = [
   {
@@ -94,6 +95,7 @@ export function AuthForm({ mode, enabledProviders, oauthError = false }: {
   const registering = mode === "register";
   const heading = registering ? "Tạo tài khoản" : "Đăng nhập";
   const [error, setError] = useState(oauthError ? "Đăng nhập bằng tài khoản ngoài chưa thành công. Vui lòng thử lại." : "");
+  const hydrated = useHydrated();
   const [pending, setPending] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [showPassword, setShowPassword] = useState(false);
@@ -148,7 +150,7 @@ export function AuthForm({ mode, enabledProviders, oauthError = false }: {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending) return;
+    if (!hydrated || pending) return;
 
     const data = new FormData(event.currentTarget);
     const email = String(data.get("email") ?? "").trim();
@@ -199,7 +201,7 @@ export function AuthForm({ mode, enabledProviders, oauthError = false }: {
         {!registering && <Typography variant="body2" color="text.secondary">Chào mừng bạn quay lại học tiếng Trung.</Typography>}
       </div>
       {!registering && error && <Alert className="mb-3" severity="error">{error}</Alert>}
-      <form ref={formRef} method="post" noValidate onSubmit={submit} className="grid gap-2">
+      <form ref={formRef} method="post" noValidate onSubmit={submit} className="grid gap-2" aria-busy={!hydrated || pending}>
         {registering ? (
           <>
             <RegistrationField
@@ -284,7 +286,7 @@ export function AuthForm({ mode, enabledProviders, oauthError = false }: {
             />
           </>
         )}
-        <Button ref={submitRef} className="min-h-10 px-3 sm:min-h-9" variant="contained" type="submit" fullWidth loading={pending}>{heading}</Button>
+        <Button ref={submitRef} className="min-h-10 px-3 sm:min-h-9" variant="contained" type="submit" fullWidth disabled={!hydrated} loading={pending}>{heading}</Button>
       </form>
       {registering && error && <Alert className="mt-2" severity="error">{error}</Alert>}
       <Divider className="my-2 text-caption text-app-muted">Hoặc tiếp tục với</Divider>

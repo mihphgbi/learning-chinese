@@ -26,21 +26,22 @@ class AdminAccounts {
         this.insertAccount = insertAccount.getContentAsString(StandardCharsets.UTF_8);
     }
 
-    static String normalizeEmail(String email) {
-        return email.strip().toLowerCase(Locale.ROOT);
+    private static String normalizeUsername(String username) {
+        return username.strip().toLowerCase(Locale.ROOT);
     }
 
-    Optional<Account> findByEmail(String email) {
-        return jdbc.sql(findAccount).param(normalizeEmail(email))
-                .query((row, index) -> new Account(row.getString("id"), row.getString("email"),
+    Optional<Account> findByUsername(String username) {
+        return jdbc.sql(findAccount).param(normalizeUsername(username))
+                .query((row, index) -> new Account(row.getString("id"), row.getString("username"),
                         row.getString("display_name"), row.getString("password_hash")))
                 .optional();
     }
 
-    void create(String email, String passwordHash) {
-        jdbc.sql(insertAccount).params(UUID.randomUUID().toString(), normalizeEmail(email),
-                "Quản trị viên", passwordHash).update();
+    Account create(String username, String displayName, String passwordHash) {
+        var account = new Account(UUID.randomUUID().toString(), normalizeUsername(username), displayName, passwordHash);
+        jdbc.sql(insertAccount).params(account.id(), account.username(), account.displayName(), account.passwordHash()).update();
+        return account;
     }
 
-    record Account(String id, String email, String displayName, String passwordHash) { }
+    record Account(String id, String username, String displayName, String passwordHash) { }
 }

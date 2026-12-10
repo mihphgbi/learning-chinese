@@ -26,12 +26,12 @@ class AdminAuthController {
 
     @GetMapping("/me")
     Profile me(Principal principal) {
-        var account = accounts.findByEmail(principal.getName())
+        var account = accounts.findByUsername(principal.getName())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
-        return new Profile(account.id(), account.email(), account.displayName());
+        return new Profile(account.id(), account.username(), account.displayName());
     }
 
     record CsrfResponse(String headerName, String token) { }
 
-    record Profile(String id, String email, String displayName) { }
+    record Profile(String id, String username, String displayName) { }
 }

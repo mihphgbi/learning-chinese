@@ -1,6 +1,10 @@
 name: learning-chinese-dev
 
 services:
+  redis:
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+
   backend:
     build:
       target: development
@@ -10,9 +14,6 @@ services:
         - action: sync+restart
           path: ./learning-chinese-backend/src/main
           target: /workspace/learning-chinese-backend/src/main
-        - action: sync+restart
-          path: ./database/migration
-          target: /workspace/database/migration
         - action: sync+restart
           path: ./database/queries
           target: /workspace/database/queries

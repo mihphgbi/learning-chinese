@@ -4,19 +4,22 @@ import { resolve } from "node:path";
 const host = "127.0.0.1";
 const backendPort = 8181;
 const frontendPort = 3101;
-const backendUrl = `http://${host}:${backendPort}`;
+export const backendUrl = `http://${host}:${backendPort}`;
 const frontendUrl = `http://${host}:${frontendPort}`;
 const gradle = process.platform === "win32" ? ".\\gradlew.bat" : "sh ./gradlew";
 
-export const adminTestEmail = "admin@example.test";
+export const adminTestUsername = "test-admin";
 export const adminTestPassword = "admin-test-password";
+export const adminTestSetupToken = "playwright-admin-setup-token-for-tests-only";
+const setupTest = /admin-setup\.spec\.ts/;
 
 export default defineConfig({
   testDir: "./tests",
   use: { baseURL: frontendUrl },
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
-    { name: "mobile", use: { ...devices["Pixel 7"], defaultBrowserType: "chromium" } },
+    { name: "setup", testMatch: setupTest },
+    { name: "desktop", testIgnore: setupTest, dependencies: ["setup"], use: { ...devices["Desktop Chrome"] } },
+    { name: "mobile", testIgnore: setupTest, dependencies: ["setup"], use: { ...devices["Pixel 7"], defaultBrowserType: "chromium" } },
   ],
   webServer: [
     {
@@ -26,8 +29,7 @@ export default defineConfig({
         SPRING_PROFILES_ACTIVE: "test",
         SERVER_ADDRESS: host,
         SERVER_PORT: String(backendPort),
-        ADMIN_BOOTSTRAP_EMAIL: adminTestEmail,
-        ADMIN_BOOTSTRAP_PASSWORD: adminTestPassword,
+        ADMIN_SETUP_TOKEN: adminTestSetupToken,
       },
       url: `${backendUrl}/actuator/health`,
       stdout: "pipe",

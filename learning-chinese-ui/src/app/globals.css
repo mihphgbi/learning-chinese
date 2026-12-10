@@ -3,15 +3,6 @@
 @import "../theme/tailwind.css";
 
 @layer components {
-  .learning-banner {
-    --banner-grid: color-mix(in srgb, var(--app-emphasis-muted) 14%, transparent);
-    background-image:
-      radial-gradient(ellipse at 100% 50%, color-mix(in srgb, var(--app-emphasis-muted) 18%, transparent), transparent 75%),
-      linear-gradient(var(--banner-grid) 1px, transparent 1px),
-      linear-gradient(90deg, var(--banner-grid) 1px, transparent 1px);
-    background-size: auto, 28px 28px, 28px 28px;
-  }
-
   .digital-backdrop {
     --grid-line: color-mix(in srgb, var(--app-primary) 11%, transparent);
     background-color: var(--app-canvas);

@@ -29,41 +29,15 @@ Table "app_users" {
   }
 }
 
-Table "SPRING_SESSION" {
-  "PRIMARY_ID" CHAR(36) [pk]
-  "SESSION_ID" CHAR(36) [not null]
-  "CREATION_TIME" BIGINT [not null]
-  "LAST_ACCESS_TIME" BIGINT [not null]
-  "MAX_INACTIVE_INTERVAL" INT [not null]
-  "EXPIRY_TIME" BIGINT [not null]
-  "PRINCIPAL_NAME" VARCHAR(100)
-
-  Indexes {
-    SESSION_ID [unique, name: "uq_spring_session_id"]
-    EXPIRY_TIME [name: "idx_spring_session_expiry"]
-    PRINCIPAL_NAME [name: "idx_spring_session_principal"]
-  }
-}
-
-Table "SPRING_SESSION_ATTRIBUTES" {
-  "SESSION_PRIMARY_ID" CHAR(36) [not null]
-  "ATTRIBUTE_NAME" VARCHAR(200) [not null]
-  "ATTRIBUTE_BYTES" BLOB [not null]
-
-  Indexes {
-    (SESSION_PRIMARY_ID, ATTRIBUTE_NAME) [pk]
-  }
-}
-
 Table "admin_users" {
   "id" CHAR(36) [pk]
-  "email" VARCHAR(254) [not null]
+  "username" VARCHAR(254) [not null]
   "display_name" VARCHAR(100) [not null]
   "password_hash" VARCHAR(255) [not null]
   "created_at" TIMESTAMP [not null, default: `CURRENT_TIMESTAMP`]
 
   Indexes {
-    email [unique, name: "uq_admin_users_email"]
+    username [unique, name: "uq_admin_users_username"]
   }
 }
 
@@ -95,9 +69,10 @@ Table "ADMIN_SPRING_SESSION_ATTRIBUTES" {
 
 Table "vocabulary" {
   "id" BIGINT [pk, increment]
-  "level_id" SMALLINT [not null]
+  "level_id" SMALLINT
   "hanzi" VARCHAR(100) [not null]
   "pinyin" VARCHAR(255) [not null]
+  "part_of_speech" VARCHAR(50)
   "meaning_vi" TEXT [not null]
   "status" VARCHAR(16) [not null, default: 'DRAFT']
 
@@ -192,13 +167,17 @@ Table "practice_answers" {
   }
 }
 
-Ref "fk_app_users_level":"user_levels"."id" ?<? "app_users"."level_id"
+Table "vocabulary_import_receipts" {
+  "request_id" CHAR(36) [pk]
+  "content_sha256" CHAR(64) [not null]
+  "imported_count" SMALLINT [not null]
+}
 
-Ref "fk_spring_session_attributes_session":"SPRING_SESSION"."PRIMARY_ID" <? "SPRING_SESSION_ATTRIBUTES"."SESSION_PRIMARY_ID" [delete: cascade]
+Ref "fk_app_users_level":"user_levels"."id" ?<? "app_users"."level_id"
 
 Ref "fk_admin_spring_session_attributes_session":"ADMIN_SPRING_SESSION"."PRIMARY_ID" <? "ADMIN_SPRING_SESSION_ATTRIBUTES"."SESSION_PRIMARY_ID" [delete: cascade]
 
-Ref "fk_vocabulary_level":"user_levels"."id" <? "vocabulary"."level_id"
+Ref "fk_vocabulary_level":"user_levels"."id" ?<? "vocabulary"."level_id"
 
 Ref "fk_sentence_vocabulary_sentence":"sentences"."id" <? "sentence_vocabulary"."sentence_id" [delete: cascade]
 
