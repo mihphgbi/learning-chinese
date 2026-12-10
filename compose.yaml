@@ -84,6 +84,7 @@ services:
         required: false
     environment:
       DB_URL: jdbc:mysql://mysql:3306/learning_chinese
+      REDIS_URL: redis://redis:6379
       DB_USER: ${DOCKER_DB_USER:-${DB_USER:-learning_chinese}}
       DB_PASSWORD: ${DOCKER_DB_PASSWORD:-${DB_PASSWORD:?Set DB_PASSWORD in learning-chinese-backend/.env}}
       ADMIN_SESSION_COOKIE_SECURE: ${ADMIN_SESSION_COOKIE_SECURE:-false}
@@ -91,6 +92,8 @@ services:
       - "127.0.0.1:8081:8081"
     depends_on:
       mysql:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/actuator/health"]
