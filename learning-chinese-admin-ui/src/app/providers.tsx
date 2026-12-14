@@ -2,9 +2,10 @@
 
 import { AntdRegistry } from "@ant-design/nextjs-registry";
 import { ConfigProvider, Switch, theme } from "antd";
+import { useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
+import { createColorModeStore } from "../../../learning-chinese-ui/src/theme/color-mode-storage";
 import { getAntDesignTheme, getThemeVariables } from "../../../learning-chinese-ui/src/theme/tokens";
-import { useStoredColorMode } from "../../../learning-chinese-ui/src/theme/use-stored-color-mode";
 import { adminColorModeStorageKey } from "../theme/color-mode";
 
 const themes = {
@@ -12,8 +13,10 @@ const themes = {
   dark: getAntDesignTheme("dark", theme.darkAlgorithm),
 };
 
+const { subscribe, getSnapshot, getServerSnapshot, setMode } = createColorModeStore(adminColorModeStorageKey);
+
 export function Providers({ children }: { children: ReactNode }) {
-  const [mode, setMode] = useStoredColorMode(adminColorModeStorageKey);
+  const mode = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
   return (
     <AntdRegistry>

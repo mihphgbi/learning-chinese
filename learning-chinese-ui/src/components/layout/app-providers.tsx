@@ -3,13 +3,14 @@
 import { AntdRegistry } from "@ant-design/nextjs-registry";
 import { ConfigProvider, Switch, theme } from "antd";
 import Image from "next/image";
+import { useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { ToastProvider } from "@/components/common/feedback/toast-provider";
 import { PageContainer } from "@/components/common/layout/page-container";
 import { APP_LOGO_PATH, APP_TITLE, COLOR_MODE_STORAGE_KEY } from "@/constants/app";
 import type { ColorMode } from "@/theme/color-mode";
+import { createColorModeStore } from "@/theme/color-mode-storage";
 import { getAntDesignTheme, getThemeVariables } from "@/theme/tokens";
-import { useStoredColorMode } from "@/theme/use-stored-color-mode";
 
 function getLearnerTheme(mode: ColorMode, algorithm: typeof theme.defaultAlgorithm) {
   const sharedTheme = getAntDesignTheme(mode, algorithm);
@@ -34,8 +35,10 @@ const antThemes = {
   dark: getLearnerTheme("dark", theme.darkAlgorithm),
 };
 
+const { subscribe, getSnapshot, getServerSnapshot, setMode } = createColorModeStore(COLOR_MODE_STORAGE_KEY);
+
 export function AppProviders({ children }: { children: ReactNode }) {
-  const [mode, setMode] = useStoredColorMode(COLOR_MODE_STORAGE_KEY);
+  const mode = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
   return (
     <AntdRegistry layer>
