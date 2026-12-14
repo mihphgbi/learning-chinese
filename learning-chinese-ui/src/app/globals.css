@@ -1,26 +1,43 @@
-@layer theme, base, mui, components, utilities;
+@layer theme, base, antd, components, utilities;
 @import "tailwindcss";
 @import "../theme/tailwind.css";
 
 @layer components {
-  .digital-backdrop {
-    --grid-line: color-mix(in srgb, var(--app-primary) 11%, transparent);
-    background-color: var(--app-canvas);
+  .learner-color-switch::before {
+    position: absolute;
+    inset: 7px;
+    border-radius: 9999px;
+    background-color: var(--app-switch-track);
+    content: "";
+  }
+
+  .hanzi-paper {
+    --grid-line: color-mix(in srgb, var(--app-primary) 9%, transparent);
     background-image:
-      radial-gradient(ellipse at 12% 0%, color-mix(in srgb, var(--app-primary) 23%, transparent), transparent 64%),
-      radial-gradient(ellipse at 100% 100%, color-mix(in srgb, var(--app-primary) 13%, transparent), transparent 55%),
+      radial-gradient(ellipse at center, transparent, var(--app-surface) 72%),
       linear-gradient(var(--grid-line) 1px, transparent 1px),
       linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
-    background-size: auto, auto, 24px 24px, 24px 24px;
+    background-position: center;
+    background-size: auto, 24px 24px, 24px 24px;
   }
 }
 
 @layer base {
   :root {
     color-scheme: light;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   :root:has([data-color-mode="dark"]) {
     color-scheme: dark;
+  }
+
+  body {
+    background-color: var(--app-canvas-light);
+  }
+
+  :root:has([data-color-mode="dark"]) body {
+    background-color: var(--app-canvas-dark);
   }
 }

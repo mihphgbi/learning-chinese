@@ -1,1 +1,1 @@
-export const adminColorModeCookie = "LC_ADMIN_COLOR_MODE";
+export const adminColorModeStorageKey = "learning-chinese:admin-color-mode";

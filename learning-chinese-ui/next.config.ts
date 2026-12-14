@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { DEFAULT_BACKEND_URL } from "./src/constants/backend";
 
 const nextConfig: NextConfig = {
   output: process.env.NEXT_STANDALONE === "1" ? "standalone" : undefined,
@@ -7,13 +8,21 @@ const nextConfig: NextConfig = {
   agentRules: false,
   experimental: { agentUpgrade: false },
   async rewrites() {
-    const backendUrl = process.env.BACKEND_URL || "http://127.0.0.1:8080";
+    const backendUrl = process.env.BACKEND_URL || DEFAULT_BACKEND_URL;
     return [
-      {
-        source: "/api/auth/:path*",
-        destination: new URL("/api/auth/:path*", backendUrl).toString(),
-      },
-    ];
+      "/api/users/login",
+      "/api/users/register",
+      "/api/users/refresh",
+      "/api/users/logout",
+      "/api/users/me",
+      "/api/users/me/level",
+      "/api/users/levels",
+      "/api/lessons",
+      "/api/lessons/:lessonId/vocabulary",
+      "/api/practice/sessions",
+      "/api/practice/sessions/:sessionId",
+      "/api/practice/sessions/:sessionId/answers",
+    ].map((source) => ({ source, destination: new URL(source, backendUrl).toString() }));
   },
 };
 

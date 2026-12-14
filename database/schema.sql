@@ -23,6 +23,17 @@ CREATE TABLE app_users (
     )
 );
 
+CREATE TABLE user_refresh_tokens (
+    id CHAR(36) PRIMARY KEY,
+    user_id CHAR(36) NOT NULL,
+    refresh_token_hash CHAR(64) NOT NULL,
+    expires_at TIMESTAMP NOT NULL,
+    CONSTRAINT uq_learner_refresh_sessions_hash UNIQUE (refresh_token_hash),
+    CONSTRAINT fk_learner_refresh_sessions_user FOREIGN KEY (user_id) REFERENCES app_users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_learner_refresh_sessions_expiry ON user_refresh_tokens (expires_at);
+
 CREATE TABLE admin_users (
     id CHAR(36) PRIMARY KEY,
     username VARCHAR(254) NOT NULL,
@@ -32,49 +43,55 @@ CREATE TABLE admin_users (
     CONSTRAINT uq_admin_users_username UNIQUE (username)
 );
 
-CREATE TABLE ADMIN_SPRING_SESSION (
-    PRIMARY_ID CHAR(36) PRIMARY KEY,
-    SESSION_ID CHAR(36) NOT NULL,
-    CREATION_TIME BIGINT NOT NULL,
-    LAST_ACCESS_TIME BIGINT NOT NULL,
-    MAX_INACTIVE_INTERVAL INT NOT NULL,
-    EXPIRY_TIME BIGINT NOT NULL,
-    PRINCIPAL_NAME VARCHAR(100),
-    CONSTRAINT uq_admin_spring_session_id UNIQUE (SESSION_ID)
-);
-
-CREATE INDEX idx_admin_spring_session_expiry ON ADMIN_SPRING_SESSION (EXPIRY_TIME);
-CREATE INDEX idx_admin_spring_session_principal ON ADMIN_SPRING_SESSION (PRINCIPAL_NAME);
-
-CREATE TABLE ADMIN_SPRING_SESSION_ATTRIBUTES (
-    SESSION_PRIMARY_ID CHAR(36) NOT NULL,
-    ATTRIBUTE_NAME VARCHAR(200) NOT NULL,
-    ATTRIBUTE_BYTES BLOB NOT NULL,
-    PRIMARY KEY (SESSION_PRIMARY_ID, ATTRIBUTE_NAME),
-    CONSTRAINT fk_admin_spring_session_attributes_session FOREIGN KEY (SESSION_PRIMARY_ID)
-        REFERENCES ADMIN_SPRING_SESSION (PRIMARY_ID) ON DELETE CASCADE
-);
-
-CREATE TABLE vocabulary (
-    id BIGINT AUTO_INCREMENT PRIMARY KEY,
-    level_id SMALLINT,
-    hanzi VARCHAR(100) NOT NULL,
-    pinyin VARCHAR(255) NOT NULL,
-    part_of_speech VARCHAR(50),
-    meaning_vi TEXT NOT NULL,
-    status VARCHAR(16) NOT NULL DEFAULT 'DRAFT',
-    CONSTRAINT fk_vocabulary_level FOREIGN KEY (level_id) REFERENCES user_levels (id),
-    CONSTRAINT chk_vocabulary_status CHECK (status IN ('DRAFT', 'PUBLISHED'))
-);
-
-CREATE INDEX idx_vocabulary_level_status ON vocabulary (level_id, status);
-
 CREATE TABLE sentences (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     text_zh TEXT NOT NULL,
     translation_vi TEXT NOT NULL,
     status VARCHAR(16) NOT NULL DEFAULT 'DRAFT',
     CONSTRAINT chk_sentences_status CHECK (status IN ('DRAFT', 'PUBLISHED'))
+);
+
+CREATE TABLE lessons (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    hsk_level_id SMALLINT NOT NULL,
+    title VARCHAR(150) NOT NULL,
+    CONSTRAINT uq_lessons_level_title UNIQUE (hsk_level_id, title),
+    CONSTRAINT uq_lessons_id_level UNIQUE (id, hsk_level_id),
+    CONSTRAINT fk_lessons_level FOREIGN KEY (hsk_level_id) REFERENCES user_levels (id)
+);
+
+CREATE TABLE vocabulary (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    level_id SMALLINT,
+    lesson_id BIGINT,
+    hanzi VARCHAR(100) NOT NULL,
+    pinyin VARCHAR(255) NOT NULL,
+    part_of_speech VARCHAR(50),
+    meaning_vi TEXT NOT NULL,
+    status VARCHAR(16) NOT NULL DEFAULT 'DRAFT',
+    example_sentence_id BIGINT,
+    CONSTRAINT fk_vocabulary_level FOREIGN KEY (level_id) REFERENCES user_levels (id),
+    CONSTRAINT fk_vocabulary_lesson_level FOREIGN KEY (lesson_id, level_id) REFERENCES lessons (id, hsk_level_id),
+    CONSTRAINT chk_vocabulary_lesson_level CHECK (lesson_id IS NULL OR level_id IS NOT NULL),
+    CONSTRAINT uq_vocabulary_id_level UNIQUE (id, level_id),
+    CONSTRAINT uq_vocabulary_example_sentence UNIQUE (example_sentence_id),
+    CONSTRAINT fk_vocabulary_example_sentence FOREIGN KEY (example_sentence_id) REFERENCES sentences (id) ON DELETE SET NULL,
+    CONSTRAINT chk_vocabulary_status CHECK (status IN ('DRAFT', 'PUBLISHED'))
+);
+
+CREATE INDEX idx_vocabulary_level_status ON vocabulary (level_id, status);
+CREATE INDEX idx_vocabulary_lesson_level_status ON vocabulary (lesson_id, level_id, status);
+
+-- Additional occurrences in the textbook. The primary assignment stays in vocabulary.lesson_id.
+CREATE TABLE lesson_vocabulary (
+    lesson_id BIGINT NOT NULL,
+    vocabulary_id BIGINT NOT NULL,
+    hsk_level_id SMALLINT NOT NULL,
+    PRIMARY KEY (lesson_id, vocabulary_id),
+    CONSTRAINT fk_lesson_vocabulary_lesson FOREIGN KEY (lesson_id, hsk_level_id)
+        REFERENCES lessons (id, hsk_level_id) ON DELETE CASCADE,
+    CONSTRAINT fk_lesson_vocabulary_word FOREIGN KEY (vocabulary_id, hsk_level_id)
+        REFERENCES vocabulary (id, level_id) ON DELETE CASCADE
 );
 
 CREATE TABLE sentence_vocabulary (

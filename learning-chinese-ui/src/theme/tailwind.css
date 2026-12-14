@@ -5,8 +5,21 @@
   --color-app-muted: var(--app-muted);
   --color-app-border: var(--app-border);
   --color-app-primary: var(--app-primary);
+  --color-app-primary-hover: var(--app-primary-hover);
   --color-app-on-primary: var(--app-on-primary);
   --color-app-accent-surface: var(--app-accent-surface);
+  --color-app-study-mint: var(--app-study-mint);
+  --color-app-study-gold: var(--app-study-gold);
+  --color-app-study-gold-ink: var(--app-study-gold-ink);
+  --color-app-study-rose: var(--app-study-rose);
+  --color-app-study-rose-ink: var(--app-study-rose-ink);
+  --color-app-hero: var(--app-hero);
+  --color-app-hero-ink: var(--app-hero-ink);
+  --color-app-hero-muted: var(--app-hero-muted);
+  --color-app-hero-accent: var(--app-hero-accent);
+  --color-app-hero-accent-ink: var(--app-hero-accent-ink);
+  --color-app-error: var(--app-error);
+  --shadow-app-card: var(--app-shadow);
   --font-sans: var(--app-font);
   --text-body: var(--app-type-body);
   --text-body--line-height: var(--app-type-body-leading);
@@ -16,4 +29,8 @@
   --text-section--line-height: var(--app-type-section-leading);
   --text-title: var(--app-type-title);
   --text-title--line-height: var(--app-type-title-leading);
+  --text-display: var(--app-type-display);
+  --text-display--line-height: var(--app-type-display-leading);
+  --text-hanzi: var(--app-type-hanzi);
+  --text-hanzi--line-height: var(--app-type-hanzi-leading);
 }

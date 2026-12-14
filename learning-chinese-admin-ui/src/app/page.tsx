@@ -1,23 +1,25 @@
+"use client";
+
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { AdminPanel } from "../components/common/admin-panel";
-import { adminUnavailableMessage } from "../lib/auth-client";
-import { getAdminSession } from "../lib/auth-server";
+import { AdminPanel } from "../components/common/layout/admin-panel";
+import { adminUnavailableMessage } from "../constants/backend";
+import { getAdminProfile } from "../services/auth/service";
+import { useAdminPageData } from "../hooks/use-admin-page-data";
 import { SignOut } from "./sign-out";
 
-export default async function AdminHome() {
-  const session = await getAdminSession();
-  if (session.status === "anonymous") redirect("/login");
+export default function AdminHome() {
+  const { data: profile } = useAdminPageData(getAdminProfile);
 
   return (
     <AdminPanel title="Trang quản trị">
-      {session.status === "unavailable" ? (
+      {profile === null && (
         <p role="status">{adminUnavailableMessage}</p>
-      ) : (
+      )}
+      {profile && (
         <div className="grid gap-5">
           <div>
-            <p className="font-semibold">{session.profile.displayName}</p>
-            <p className="break-all text-caption text-app-muted">{session.profile.username}</p>
+            <p className="font-semibold">{profile.displayName}</p>
+            <p className="break-all text-caption text-app-muted">{profile.username}</p>
           </div>
           <Link href="/tu-vung" className="justify-self-start rounded-sm font-semibold text-app-primary hover:underline">
             Danh sách từ vựng

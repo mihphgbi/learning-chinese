@@ -1,16 +1,18 @@
-import { redirect } from "next/navigation";
-import { AdminSection } from "../../../components/common/admin-section";
-import { adminUnavailableMessage } from "../../../lib/auth-client";
-import { getAdminSession } from "../../../lib/auth-server";
+"use client";
+
+import { AdminSection } from "../../../components/common/layout/admin-section";
+import { adminUnavailableMessage } from "../../../constants/backend";
+import { getAdminProfile } from "../../../services/auth/service";
+import { useAdminPageData } from "../../../hooks/use-admin-page-data";
 import { VocabularyCsvImport } from "./vocabulary-csv-import";
 
-export default async function VocabularyImportPage() {
-  const session = await getAdminSession();
-  if (session.status === "anonymous") redirect("/login");
+export default function VocabularyImportPage() {
+  const { data: admin } = useAdminPageData(getAdminProfile);
 
   return (
     <AdminSection title="Nhập từ vựng CSV" backHref="/tu-vung" backLabel="Danh sách từ vựng">
-      {session.status === "authenticated" ? <VocabularyCsvImport /> : <p role="status">{adminUnavailableMessage}</p>}
+      {admin && <VocabularyCsvImport />}
+      {admin === null && <p role="status">{adminUnavailableMessage}</p>}
     </AdminSection>
   );
 }

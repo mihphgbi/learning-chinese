@@ -2,24 +2,18 @@
 
 import { AntdRegistry } from "@ant-design/nextjs-registry";
 import { ConfigProvider, Switch, theme } from "antd";
-import { useState, type ReactNode } from "react";
-import type { ColorMode } from "../../../learning-chinese-ui/src/theme/color-mode";
+import type { ReactNode } from "react";
 import { getAntDesignTheme, getThemeVariables } from "../../../learning-chinese-ui/src/theme/tokens";
-import { adminColorModeCookie } from "../theme/color-mode";
+import { useStoredColorMode } from "../../../learning-chinese-ui/src/theme/use-stored-color-mode";
+import { adminColorModeStorageKey } from "../theme/color-mode";
 
 const themes = {
   light: getAntDesignTheme("light", theme.defaultAlgorithm),
   dark: getAntDesignTheme("dark", theme.darkAlgorithm),
 };
 
-export function Providers({ initialMode, children }: { initialMode: ColorMode; children: ReactNode }) {
-  const [mode, setMode] = useState(initialMode);
-
-  function changeMode(dark: boolean) {
-    const nextMode = dark ? "dark" : "light";
-    document.cookie = `${adminColorModeCookie}=${nextMode}; Path=/; Max-Age=31536000; SameSite=Lax`;
-    setMode(nextMode);
-  }
+export function Providers({ children }: { children: ReactNode }) {
+  const [mode, setMode] = useStoredColorMode(adminColorModeStorageKey);
 
   return (
     <AntdRegistry>
@@ -33,7 +27,7 @@ export function Providers({ initialMode, children }: { initialMode: ColorMode; c
               </div>
               <div className="flex items-center gap-2 text-caption text-app-muted">
                 <span id="admin-color-mode-label">Chế độ tối</span>
-                <Switch aria-labelledby="admin-color-mode-label" checked={mode === "dark"} onChange={changeMode} />
+                <Switch aria-labelledby="admin-color-mode-label" checked={mode === "dark"} onChange={(dark) => setMode(dark ? "dark" : "light")} />
               </div>
             </div>
           </header>

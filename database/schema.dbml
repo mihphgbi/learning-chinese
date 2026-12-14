@@ -29,6 +29,18 @@ Table "app_users" {
   }
 }
 
+Table "user_refresh_tokens" {
+  "id" CHAR(36) [pk]
+  "user_id" CHAR(36) [not null]
+  "refresh_token_hash" CHAR(64) [not null]
+  "expires_at" TIMESTAMP [not null]
+
+  Indexes {
+    refresh_token_hash [unique, name: "uq_learner_refresh_sessions_hash"]
+    expires_at [name: "ix_learner_refresh_sessions_expiry"]
+  }
+}
+
 Table "admin_users" {
   "id" CHAR(36) [pk]
   "username" VARCHAR(254) [not null]
@@ -41,50 +53,6 @@ Table "admin_users" {
   }
 }
 
-Table "ADMIN_SPRING_SESSION" {
-  "PRIMARY_ID" CHAR(36) [pk]
-  "SESSION_ID" CHAR(36) [not null]
-  "CREATION_TIME" BIGINT [not null]
-  "LAST_ACCESS_TIME" BIGINT [not null]
-  "MAX_INACTIVE_INTERVAL" INT [not null]
-  "EXPIRY_TIME" BIGINT [not null]
-  "PRINCIPAL_NAME" VARCHAR(100)
-
-  Indexes {
-    SESSION_ID [unique, name: "uq_admin_spring_session_id"]
-    EXPIRY_TIME [name: "idx_admin_spring_session_expiry"]
-    PRINCIPAL_NAME [name: "idx_admin_spring_session_principal"]
-  }
-}
-
-Table "ADMIN_SPRING_SESSION_ATTRIBUTES" {
-  "SESSION_PRIMARY_ID" CHAR(36) [not null]
-  "ATTRIBUTE_NAME" VARCHAR(200) [not null]
-  "ATTRIBUTE_BYTES" BLOB [not null]
-
-  Indexes {
-    (SESSION_PRIMARY_ID, ATTRIBUTE_NAME) [pk]
-  }
-}
-
-Table "vocabulary" {
-  "id" BIGINT [pk, increment]
-  "level_id" SMALLINT
-  "hanzi" VARCHAR(100) [not null]
-  "pinyin" VARCHAR(255) [not null]
-  "part_of_speech" VARCHAR(50)
-  "meaning_vi" TEXT [not null]
-  "status" VARCHAR(16) [not null, default: 'DRAFT']
-
-  Checks {
-    `status IN ('DRAFT', 'PUBLISHED')` [name: 'chk_vocabulary_status']
-  }
-
-  Indexes {
-    (level_id, status) [name: "idx_vocabulary_level_status"]
-  }
-}
-
 Table "sentences" {
   "id" BIGINT [pk, increment]
   "text_zh" TEXT [not null]
@@ -93,6 +61,51 @@ Table "sentences" {
 
   Checks {
     `status IN ('DRAFT', 'PUBLISHED')` [name: 'chk_sentences_status']
+  }
+}
+
+Table "lessons" {
+  "id" BIGINT [pk, increment]
+  "hsk_level_id" SMALLINT [not null]
+  "title" VARCHAR(150) [not null]
+
+  Indexes {
+    (hsk_level_id, title) [unique, name: "uq_lessons_level_title"]
+    (id, hsk_level_id) [unique, name: "uq_lessons_id_level"]
+  }
+}
+
+Table "vocabulary" {
+  "id" BIGINT [pk, increment]
+  "level_id" SMALLINT
+  "lesson_id" BIGINT
+  "hanzi" VARCHAR(100) [not null]
+  "pinyin" VARCHAR(255) [not null]
+  "part_of_speech" VARCHAR(50)
+  "meaning_vi" TEXT [not null]
+  "status" VARCHAR(16) [not null, default: 'DRAFT']
+  "example_sentence_id" BIGINT
+
+  Checks {
+    `lesson_id IS NULL OR level_id IS NOT NULL` [name: 'chk_vocabulary_lesson_level']
+    `status IN ('DRAFT', 'PUBLISHED')` [name: 'chk_vocabulary_status']
+  }
+
+  Indexes {
+    (id, level_id) [unique, name: "uq_vocabulary_id_level"]
+    example_sentence_id [unique, name: "uq_vocabulary_example_sentence"]
+    (level_id, status) [name: "idx_vocabulary_level_status"]
+    (lesson_id, level_id, status) [name: "idx_vocabulary_lesson_level_status"]
+  }
+}
+
+Table "lesson_vocabulary" {
+  "lesson_id" BIGINT [not null]
+  "vocabulary_id" BIGINT [not null]
+  "hsk_level_id" SMALLINT [not null]
+
+  Indexes {
+    (lesson_id, vocabulary_id) [pk]
   }
 }
 
@@ -175,9 +188,19 @@ Table "vocabulary_import_receipts" {
 
 Ref "fk_app_users_level":"user_levels"."id" ?<? "app_users"."level_id"
 
-Ref "fk_admin_spring_session_attributes_session":"ADMIN_SPRING_SESSION"."PRIMARY_ID" <? "ADMIN_SPRING_SESSION_ATTRIBUTES"."SESSION_PRIMARY_ID" [delete: cascade]
+Ref "fk_learner_refresh_sessions_user":"app_users"."id" <? "user_refresh_tokens"."user_id" [delete: cascade]
+
+Ref "fk_lessons_level":"user_levels"."id" <? "lessons"."hsk_level_id"
 
 Ref "fk_vocabulary_level":"user_levels"."id" ?<? "vocabulary"."level_id"
+
+Ref "fk_vocabulary_lesson_level":"lessons".("id", "hsk_level_id") ?<? "vocabulary".("lesson_id", "level_id")
+
+Ref "fk_vocabulary_example_sentence":"sentences"."id" ?<? "vocabulary"."example_sentence_id" [delete: set null]
+
+Ref "fk_lesson_vocabulary_lesson":"lessons".("id", "hsk_level_id") <? "lesson_vocabulary".("lesson_id", "hsk_level_id") [delete: cascade]
+
+Ref "fk_lesson_vocabulary_word":"vocabulary".("id", "level_id") <? "lesson_vocabulary".("vocabulary_id", "hsk_level_id") [delete: cascade]
 
 Ref "fk_sentence_vocabulary_sentence":"sentences"."id" <? "sentence_vocabulary"."sentence_id" [delete: cascade]
 

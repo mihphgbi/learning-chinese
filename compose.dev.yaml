@@ -1,11 +1,17 @@
 name: learning-chinese-dev
 
+x-windows-mysql: &windows-mysql
+  DB_URL: jdbc:mysql://host.docker.internal:3306/learning_chinese
+  DB_USER: ${DB_USER:-learning_chinese}
+  DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in learning-chinese-backend/.env}
+
 services:
-  redis:
-    ports:
-      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+  mysql: !reset null
 
   backend:
+    environment: *windows-mysql
+    depends_on:
+      mysql: !reset null
     build:
       target: development
     init: true
@@ -14,9 +20,6 @@ services:
         - action: sync+restart
           path: ./learning-chinese-backend/src/main
           target: /workspace/learning-chinese-backend/src/main
-        - action: sync+restart
-          path: ./database/queries
-          target: /workspace/database/queries
         - action: rebuild
           path: ./learning-chinese-backend/build.gradle
         - action: rebuild
@@ -27,6 +30,11 @@ services:
           path: ./learning-chinese-backend/gradlew
         - action: rebuild
           path: ./learning-chinese-backend/Dockerfile
+
+  admin-backend:
+    environment: *windows-mysql
+    depends_on:
+      mysql: !reset null
 
   frontend:
     build:
@@ -47,3 +55,6 @@ services:
           path: ./learning-chinese-ui/package-lock.json
         - action: rebuild
           path: ./learning-chinese-ui/Dockerfile
+
+volumes:
+  mysql-data: !reset null

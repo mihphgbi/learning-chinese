@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { adminTestPassword, adminTestUsername } from "../playwright.config";
+import { adminTestUsername } from "../playwright.config";
+import { signInAdmin } from "./sign-in";
 
-test("requires an admin session, signs in and signs out", async ({ page, context }) => {
+test("signs in with a Bearer JWT and clears the browser session on logout", async ({ page, context }) => {
   await context.addCookies([{ name: "LC_SESSION", value: "learner-session", url: "http://127.0.0.1:3101" }]);
   await page.goto("/");
   await expect(page).toHaveURL(/\/login$/);
@@ -10,30 +11,36 @@ test("requires an admin session, signs in and signs out", async ({ page, context
   await page.getByRole("button", { name: "Đăng nhập" }).click();
   await expect(page.getByText("Nhập tên đăng nhập quản trị hợp lệ.")).toBeVisible();
   await page.getByLabel("Tên đăng nhập").fill(adminTestUsername.toUpperCase());
-  await page.getByLabel("Mật khẩu").fill("incorrect-password");
+  const password = page.getByLabel("Mật khẩu");
+  await password.fill("incorrect-password");
+  await page.getByRole("button", { name: "Show", exact: true }).press("Enter");
+  await expect(password).toHaveAttribute("type", "text");
+  await page.getByRole("button", { name: "Hide", exact: true }).press("Enter");
+  await expect(password).toHaveAttribute("type", "password");
+  await expect(password).toHaveValue("incorrect-password");
   await page.getByRole("button", { name: "Đăng nhập" }).click();
   await expect(page.getByRole("main").getByRole("alert")).toContainText("Tên đăng nhập hoặc mật khẩu không đúng.");
 
-  const anonymousSession = (await context.cookies()).find((cookie) => cookie.name === "LC_ADMIN_SESSION");
-  expect(anonymousSession).toBeDefined();
-
-  await page.getByLabel("Mật khẩu").fill(adminTestPassword);
-  await page.getByRole("button", { name: "Đăng nhập" }).click();
+  const accessToken = await signInAdmin(page);
   await expect(page.getByRole("heading", { name: "Trang quản trị" })).toBeVisible();
-  await expect(page.getByText(adminTestUsername)).toBeVisible();
-  const adminSession = (await context.cookies()).find((cookie) => cookie.name === "LC_ADMIN_SESSION");
-  expect(adminSession).toMatchObject({ httpOnly: true, sameSite: "Lax" });
-  expect(adminSession?.value).not.toBe(anonymousSession?.value);
-
-  await page.reload();
-  await expect(page.getByRole("heading", { name: "Trang quản trị" })).toBeVisible();
-  await page.goto("/login");
-  await expect(page).toHaveURL(/\/$/);
+  const adminCookies = await context.cookies();
+  expect(adminCookies.some(({ name }) => ["LC_ADMIN_AUTH", "LC_ADMIN_CSRF", "JSESSIONID"].includes(name))).toBe(false);
+  expect((await page.request.get("/api/admin/vocabulary", {
+    headers: { Cookie: `LC_ADMIN_AUTH=${accessToken}` },
+  })).status()).toBe(401);
+  expect((await page.request.get("/api/admin/vocabulary", {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  })).status()).toBe(200);
 
   await page.getByRole("button", { name: "Đăng xuất" }).click();
   await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByLabel("Tên đăng nhập")).toBeVisible();
+  await signInAdmin(page);
+  await page.reload();
+  await expect(page).toHaveURL(/\/login$/);
   await page.goto("/");
   await expect(page).toHaveURL(/\/login$/);
+  expect((await context.cookies()).some(({ name }) => name === "LC_ADMIN_AUTH")).toBe(false);
   expect((await context.cookies()).find((cookie) => cookie.name === "LC_SESSION")?.value).toBe("learner-session");
 });
 
@@ -46,9 +53,8 @@ test("keeps dark mode and fits the viewport", async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(await page.evaluate(() => window.innerWidth));
 });
 
-test("rejects login without a CSRF token", async ({ request }) => {
-  const response = await request.post("/api/admin/auth/login", {
-    form: { username: adminTestUsername, password: adminTestPassword },
-  });
-  expect(response.status()).toBe(403);
+test("rejects an invalid Bearer token", async ({ request }) => {
+  const headers = { Authorization: "Bearer invalid" };
+  const profile = await request.get("/api/admin/auth/me", { headers });
+  expect(profile.status()).toBe(401);
 });

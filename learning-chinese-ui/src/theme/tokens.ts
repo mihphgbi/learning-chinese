@@ -59,6 +59,7 @@ export const colorSwatches = {
 } as const;
 
 const { charcoal, japaneseIndigo, steelTeal, midGrey, foggy, starDust } = colorSwatches;
+const white = "#FFFFFF";
 
 export const feedbackSwatches = {
   butter: "#F4D892",
@@ -138,7 +139,28 @@ export const typography = {
   caption: { size: 14, lineHeight: 1.5 },
   section: { size: 20, lineHeight: 1.4 },
   title: { size: 32, lineHeight: 1.2 },
+  display: { size: 52, lineHeight: 1.12 },
+  hanzi: { size: 64, lineHeight: 1.2 },
 };
+
+const studyColors = {
+  light: {
+    mint: feedback.light.info.surface,
+    gold: mixColor(palettes.light.surface, butter, 0.48),
+    goldInk: lightWarning,
+    rose: mixColor(palettes.light.surface, guava, 0.34),
+    roseInk: lightError,
+  },
+  dark: {
+    mint: feedback.dark.info.surface,
+    gold: mixColor(palettes.dark.surface, butter, 0.16),
+    goldInk: butter,
+    rose: feedback.dark.error.surface,
+    roseInk: guava,
+  },
+};
+
+const controlRadius = 10;
 
 export function getAntDesignTheme<Seed, Derived>(mode: ColorMode, derive: (seed: Seed) => Derived) {
   const colors = palettes[mode];
@@ -160,17 +182,41 @@ export function getAntDesignTheme<Seed, Derived>(mode: ColorMode, derive: (seed:
     colorError: messages.error.main,
     colorErrorBg: messages.error.surface,
     colorErrorBorder: messages.error.border,
+    colorErrorText: messages.error.text,
     colorInfo: messages.info.main,
     colorInfoBg: messages.info.surface,
+    colorInfoBorder: messages.info.border,
+    colorInfoText: messages.info.text,
+    colorSuccess: messages.success.main,
+    colorSuccessBg: messages.success.surface,
+    colorSuccessBorder: messages.success.border,
+    colorSuccessText: messages.success.text,
+    colorWarning: messages.warning.main,
+    colorWarningBg: messages.warning.surface,
+    colorWarningBorder: messages.warning.border,
+    colorWarningText: messages.warning.text,
     fontFamily: typography.family,
     fontSize: typography.body.size,
     lineHeight: typography.body.lineHeight,
-    borderRadius: 10,
+    fontSizeHeading1: typography.title.size,
+    lineHeightHeading1: typography.title.lineHeight,
+    fontSizeHeading2: typography.section.size,
+    lineHeightHeading2: typography.section.lineHeight,
+    borderRadius: controlRadius,
     controlHeightLG: 44,
   };
 
   return {
     token,
+    components: {
+      Input: { colorBorder: colors.controlBorder },
+      Notification: {
+        colorBgElevated: colors.toastSurface,
+        colorTextHeading: colors.ink,
+        fontSizeLG: typography.body.size,
+        lineHeightLG: typography.body.lineHeight,
+      },
+    },
     // Preserve the explicit palette for each mode after Ant Design derives its tokens.
     algorithm: (seed: Seed) => ({ ...derive(seed), ...token }),
   };
@@ -178,6 +224,8 @@ export function getAntDesignTheme<Seed, Derived>(mode: ColorMode, derive: (seed:
 
 export function getThemeVariables(mode: ColorMode): Record<`--app-${string}`, string> & { colorScheme: ColorMode } {
   const colors = palettes[mode];
+  const error = feedback[mode].error;
+  const study = studyColors[mode];
   return {
     colorScheme: mode,
     "--app-canvas": colors.canvas,
@@ -186,9 +234,33 @@ export function getThemeVariables(mode: ColorMode): Record<`--app-${string}`, st
     "--app-muted": colors.muted,
     "--app-border": colors.border,
     "--app-primary": colors.primary,
+    "--app-primary-hover": colors.primaryHover,
     "--app-on-primary": colors.onPrimary,
     "--app-accent-surface": feedback[mode].info.surface,
-    "--app-apple-logo": mode === "dark" ? "#FFFFFF" : charcoal[700],
+    "--app-study-mint": study.mint,
+    "--app-study-gold": study.gold,
+    "--app-study-gold-ink": study.goldInk,
+    "--app-study-rose": study.rose,
+    "--app-study-rose-ink": study.roseInk,
+    "--app-hero": mode === "dark" ? japaneseIndigo[600] : japaneseIndigo[700],
+    "--app-hero-ink": starDust[100],
+    "--app-hero-muted": seabreeze,
+    "--app-hero-accent": butter,
+    "--app-hero-accent-ink": charcoal[400],
+    "--app-shadow": `0 12px 28px ${mixColor(colors.canvas, charcoal[700], mode === "dark" ? 0.35 : 0.09)}88`,
+    "--app-apple-logo": mode === "dark" ? white : charcoal[700],
+    "--app-error": error.main,
+    "--app-error-text": error.text,
+    "--app-error-surface": error.surface,
+    "--app-error-border": error.border,
+    "--app-control-radius": `${controlRadius}px`,
+    "--app-switch-track": mode === "dark"
+      ? mixColor(colors.surface, colors.primary, 0.5)
+      : mixColor(colors.surface, charcoal[700], 0.38),
+    "--app-switch-thumb": mode === "dark" ? colors.primary : white,
+    "--app-switch-thumb-shadow": `0 2px 1px -1px color-mix(in srgb, ${charcoal[700]} 20%, transparent),
+      0 1px 1px color-mix(in srgb, ${charcoal[700]} 14%, transparent),
+      0 1px 3px color-mix(in srgb, ${charcoal[700]} 12%, transparent)`,
     "--app-font": typography.family,
     "--app-type-body": `${typography.body.size / 16}rem`,
     "--app-type-body-leading": String(typography.body.lineHeight),
@@ -198,5 +270,9 @@ export function getThemeVariables(mode: ColorMode): Record<`--app-${string}`, st
     "--app-type-section-leading": String(typography.section.lineHeight),
     "--app-type-title": `${typography.title.size / 16}rem`,
     "--app-type-title-leading": String(typography.title.lineHeight),
+    "--app-type-display": `${typography.display.size / 16}rem`,
+    "--app-type-display-leading": String(typography.display.lineHeight),
+    "--app-type-hanzi": `${typography.hanzi.size / 16}rem`,
+    "--app-type-hanzi-leading": String(typography.hanzi.lineHeight),
   };
 }

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
+import { LEARNER_SESSION_KEY } from "../src/constants/auth";
 
 test("only validates login fields when the form is submitted", async ({ page }) => {
   await page.goto("/login");
@@ -18,10 +19,14 @@ test("only validates login fields when the form is submitted", async ({ page }) 
   await submit.click();
   await expect(invalidEmail).toBeVisible();
   await expect(missingPassword).toBeVisible();
+  await expect(email).toHaveAttribute("aria-invalid", "true");
+  await expect(email).toHaveAccessibleDescription("Nhập email hợp lệ.");
+  await expect(password).toHaveAccessibleDescription("Nhập mật khẩu.");
 
   await email.fill("ban@example.com");
   await submit.click();
   await expect(invalidEmail).toBeHidden();
+  await expect(email).not.toHaveAttribute("aria-invalid", "true");
   await expect(missingPassword).toBeVisible();
 
   await password.fill("passwort");
@@ -54,8 +59,8 @@ test("keeps registration stable while typing and fits short viewports", async ({
   }
 
   await page.setViewportSize({ width: 320, height: 568 });
-  await expect(registration.locator("form")).toHaveCSS("row-gap", "8px");
-  await expect(registration.locator("form svg")).toHaveCount(0);
+  const showPassword = registration.getByRole("button", { name: "Hiện mật khẩu" });
+  await expect(showPassword).toBeVisible();
   const initialPasswordBounds = await password.boundingBox();
   await email.pressSequentially("email-chua-hop-le");
   await expect(email).toHaveValue("email-chua-hop-le");
@@ -65,6 +70,11 @@ test("keeps registration stable while typing and fits short viewports", async ({
   await password.fill("ngan");
   await expect(shortPassword).toBeHidden();
   await expect(password).toHaveAttribute("type", "password");
+  await showPassword.press("Enter");
+  await expect(password).toHaveAttribute("type", "text");
+  await registration.getByRole("button", { name: "Ẩn mật khẩu" }).press("Enter");
+  await expect(password).toHaveAttribute("type", "password");
+  await expect(password).toHaveValue("ngan");
 
   const initialSubmitBounds = await submit.boundingBox();
   await submit.click();
@@ -142,7 +152,9 @@ test("keeps registration inputs and the submit button reachable above the mobile
   }
 });
 
-test("registers, signs out, and signs in again", async ({ page }) => {
+test("registers, signs in automatically, and goes directly to the home page", async ({ page }) => {
+  test.setTimeout(60_000);
+  const expectAfterAuth = expect.configure({ timeout: 15_000 });
   const email = `learner-${randomUUID()}@example.com`;
   const password = "TiengTrung2026!";
   await page.goto("/");
@@ -152,99 +164,194 @@ test("registers, signs out, and signs in again", async ({ page }) => {
   await page.getByLabel("Tên hiển thị").fill("Minh Anh");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
+  const registration = page.waitForResponse((response) => response.url().endsWith("/api/users/register"));
+  const loginRequests: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/api/users/login")) loginRequests.push(request.url());
+  });
+  const visitedPaths: string[] = [];
+  page.on("framenavigated", (frame) => {
+    if (frame === page.mainFrame()) visitedPaths.push(new URL(frame.url()).pathname);
+  });
+  const loginAfterRegister = page.waitForResponse((response) => response.url().endsWith("/api/users/login"));
   await page.getByRole("button", { name: "Tạo tài khoản" }).click();
-  await expect(page).toHaveURL("/");
+  expect((await registration).status()).toBe(201);
+  const signedIn = await loginAfterRegister;
+  expect(signedIn.status()).toBe(200);
+  const { accessToken, refreshToken, tokenType } = await signedIn.json();
+  expect(tokenType).toBe("Bearer");
+  expect(refreshToken).toMatch(/^[A-Za-z0-9_-]{43}$/);
+  await expectAfterAuth(page).toHaveURL("/");
+  expect(visitedPaths).not.toContain("/login");
   await expect(page.getByRole("heading", { name: "Chào Minh Anh" })).toBeVisible();
-  const session = (await page.context().cookies()).find(({ name }) => name === "LC_SESSION");
-  expect(session).toEqual(expect.objectContaining({ httpOnly: true }));
-  expect(session!.expires).toBeGreaterThan(Date.now() / 1000 + 365 * 24 * 60 * 60);
-
-  await page.reload();
-  await expect(page.getByRole("heading", { name: "Chào Minh Anh" })).toBeVisible();
+  expect(await page.context().cookies()).toEqual([]);
+  const headers = { Authorization: `Bearer ${accessToken}` };
+  expect((await page.request.get("/api/users/me", { headers })).status()).toBe(200);
+  expect((await page.request.get("/api/users/me", { headers: { Cookie: `LC_SESSION=${accessToken}` } })).status()).toBe(401);
   await expect(page.getByRole("heading", { name: "Chọn trình độ hiện tại" })).toBeVisible();
   await page.getByRole("radio", { name: "HSK4", exact: true }).check();
   await page.getByRole("button", { name: "Lưu và tiếp tục" }).click();
   await expect(page.getByRole("heading", { name: "Hoạt động học tập" })).toBeVisible();
   await page.getByRole("button", { name: "Đăng xuất" }).click();
   await expect(page).toHaveURL("/login");
-  expect((await page.context().cookies()).some(({ name }) => name === "LC_SESSION")).toBe(false);
-  expect((await page.request.get("/api/auth/me")).status()).toBe(401);
-  await page.context().addCookies([session!]);
-  await page.goto("/");
-  await expect(page).toHaveURL("/login");
-  await page.context().clearCookies({ name: "LC_SESSION" });
+  expect(await page.context().cookies()).toEqual([]);
+  expect((await page.request.get("/api/users/me", { headers })).status()).toBe(200);
+  expect((await page.request.post("/api/users/refresh", { data: { refreshToken } })).status()).toBe(401);
 
   await page.getByLabel("Email").fill(email.toUpperCase());
   const alert = page.getByRole("main").getByRole("alert");
   const passwordField = page.getByLabel("Mật khẩu", { exact: true });
   await passwordField.fill("sai-mat-khau");
   await page.getByRole("button", { name: "Đăng nhập" }).click();
-  await expect(alert).toContainText("Email hoặc mật khẩu chưa đúng.");
+  await expectAfterAuth(alert).toContainText("Email hoặc mật khẩu chưa đúng.");
 
   await passwordField.fill(password);
+  const login = page.waitForResponse((response) => response.url().endsWith("/api/users/login"));
   await page.getByRole("button", { name: "Đăng nhập" }).click();
+  const signedInToken = (await (await login).json()).accessToken;
+  await expectAfterAuth(page).toHaveURL("/");
   await expect(page.getByRole("heading", { name: "Chào Minh Anh" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Hoạt động học tập" })).toBeVisible();
   await expect(page.getByText("HSK4", { exact: true })).toBeVisible();
 
+  const refreshAfterReload = page.waitForResponse((response) => response.url().endsWith("/api/users/refresh"));
+  await page.reload();
+  expect((await refreshAfterReload).status()).toBe(200);
+  await expect(page.getByRole("heading", { name: "Chào Minh Anh" })).toBeVisible();
+  const otherTab = await page.context().newPage();
+  await otherTab.goto("/");
+  await expect(otherTab).toHaveURL("/login");
+  await otherTab.close();
   await page.getByRole("button", { name: "Đăng xuất" }).click();
   await expect(page).toHaveURL("/login");
+  expect((await page.request.get("/api/users/me", { headers: { Authorization: `Bearer ${signedInToken}` } })).status()).toBe(200);
   await page.getByRole("link", { name: "Đăng ký" }).click();
+  await expect(page).toHaveURL("/register");
   await page.getByLabel("Tên hiển thị").fill("Minh Anh");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
   const registerAgain = page.getByRole("button", { name: "Tạo tài khoản" });
   const submitBeforeConflict = await registerAgain.boundingBox();
+  const loginCountBeforeConflict = loginRequests.length;
   await registerAgain.click();
-  await expect(alert).toContainText("Email này đã được đăng ký.");
+  await expectAfterAuth(alert).toHaveText("Email này đã được đăng ký.");
+  await expect(page).toHaveURL("/register");
+  expect(loginRequests).toHaveLength(loginCountBeforeConflict);
   expect(await registerAgain.boundingBox()).toEqual(submitBeforeConflict);
 });
 
-test("reflows the login form and keeps provider icons before their labels", async ({ page }) => {
+test("opens a learner route without refreshing when the page needs no API data", async ({ page }) => {
+  await page.addInitScript((key) => {
+    sessionStorage.setItem(key, JSON.stringify({ refreshToken: "saved-token" }));
+  }, LEARNER_SESSION_KEY);
+  const refreshRequests: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/api/users/refresh")) refreshRequests.push(request.url());
+  });
+
+  await page.goto("/bai-hoc/invalid");
+  await expect(page.getByRole("heading", { name: "404" })).toBeVisible();
+  expect(refreshRequests).toHaveLength(0);
+});
+
+test("refreshes an expired access token and retries the original mutation once", async ({ page }) => {
+  const email = `learner-${randomUUID()}@example.com`;
+  const password = "TiengTrung2026!";
+  await page.request.post("/api/users/register", { data: { displayName: "Minh Anh", email, password } });
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Đăng nhập" }).click();
+  await expect(page.getByRole("heading", { name: "Chọn trình độ hiện tại" })).toBeVisible();
+
+  const attempts: { authorization: string | undefined; body: string | null }[] = [];
+  await page.route("**/api/users/me/level", async (route) => {
+    attempts.push({ authorization: route.request().headers().authorization, body: route.request().postData() });
+    if (attempts.length === 1) {
+      await route.fulfill({ status: 401, json: { code: "ACCESS_TOKEN_EXPIRED" } });
+    } else {
+      await route.continue();
+    }
+  });
+  const refreshRequests: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/api/users/refresh")) refreshRequests.push(request.url());
+  });
+  await page.getByRole("radio", { name: "HSK4", exact: true }).check();
+  await page.getByRole("button", { name: "Lưu và tiếp tục" }).click();
+  await expect(page.getByRole("heading", { name: "Hoạt động học tập" })).toBeVisible();
+  expect(refreshRequests).toHaveLength(1);
+  expect(attempts).toHaveLength(2);
+  expect(attempts[0].authorization).toMatch(/^Bearer /);
+  expect(attempts[1].authorization).toMatch(/^Bearer /);
+  expect(attempts[1].authorization).not.toBe(attempts[0].authorization);
+  expect(attempts[1].body).toBe(attempts[0].body);
+});
+
+test("shows an alert and stays on registration when automatic login fails", async ({ page }) => {
+  const email = `learner-${randomUUID()}@example.com`;
+  const password = "TiengTrung2026!";
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.route("**/api/users/login", (route) => route.fulfill({ status: 503 }), { times: 1 });
+  await page.goto("/register");
+  await page.getByLabel("Tên hiển thị").fill("Minh Anh");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Tạo tài khoản" }).click();
+  const alert = page.getByRole("main").getByRole("alert");
+  await expect(alert).toHaveText("Tài khoản đã được tạo nhưng đăng nhập chưa thành công.");
+  await expect(page).toHaveURL("/register");
+});
+
+test("redirects when an expired access token cannot be refreshed", async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.goto("/bai-hoc/1");
+  await expect(page).toHaveURL("/login");
+
+  await page.getByRole("link", { name: "Đăng ký" }).click();
+  await page.getByLabel("Tên hiển thị").fill("Minh Anh");
+  await page.getByLabel("Email").fill(`learner-${randomUUID()}@example.com`);
+  await page.getByLabel("Mật khẩu", { exact: true }).fill("TiengTrung2026!");
+  const login = page.waitForResponse((response) => response.url().endsWith("/api/users/login"));
+  await page.getByRole("button", { name: "Tạo tài khoản" }).click();
+  const { refreshToken } = await (await login).json();
+  await expect(page).toHaveURL("/");
+  await page.getByRole("radio", { name: "HSK1", exact: true }).check();
+  await page.getByRole("button", { name: "Lưu và tiếp tục" }).click();
+  const lessons = page.getByRole("link", { name: "Mở bài học" });
+  await expect(lessons).toBeVisible();
+
+  expect((await page.request.post("/api/users/logout", { data: { refreshToken } })).status()).toBe(204);
+  await page.route("**/api/lessons", (route) =>
+    route.fulfill({ status: 401, json: { code: "ACCESS_TOKEN_EXPIRED" } }), { times: 1 });
+  await lessons.click();
+  await expect(page).toHaveURL("/login");
+  await expect(page.getByRole("heading", { name: "Đăng nhập" })).toBeVisible();
+});
+
+test("reflows the email login form across viewport sizes", async ({ page }) => {
   await page.goto("/login");
 
-  const providerNames = ["Google", "Facebook", "Apple"];
-  const backdrop = page.locator(".digital-backdrop");
-  const card = page.getByRole("region", { name: "Đăng nhập" });
-  const googleIcon = card.getByRole("button", { name: "Google" }).locator("svg");
-  const facebookIcon = card.getByRole("button", { name: "Facebook" }).locator("svg");
-  await expect(googleIcon.locator("path")).toHaveCount(4);
-  expect(await googleIcon.locator("path").evaluateAll((paths) => paths.map((path) => getComputedStyle(path).fill)))
-    .toEqual(["rgb(66, 133, 244)", "rgb(52, 168, 83)", "rgb(251, 188, 5)", "rgb(234, 67, 53)"]);
-  await expect(facebookIcon.locator("circle")).toHaveCSS("fill", "rgb(8, 102, 255)");
-  await expect(facebookIcon.locator("path")).toHaveCSS("fill", "rgb(255, 255, 255)");
-
+  const formRegion = page.getByRole("region", { name: "Đăng nhập" });
+  const artwork = page.getByRole("figure").locator("img");
   for (const width of [320, 360, 768, 1280]) {
     await page.setViewportSize({ width, height: 800 });
-    await expect(card.getByRole("heading", { name: "Đăng nhập" })).toBeVisible();
-    await expect(card.getByText(/Các nút bị mờ cần được cấu hình/)).toHaveCount(0);
-    await expect(backdrop).toHaveCSS("background-image", /^radial-gradient/);
+    await expect(formRegion.getByRole("heading", { name: "Đăng nhập" })).toBeVisible();
+    await expect(formRegion.getByLabel("Email")).toBeInViewport();
+    await expect(formRegion.getByRole("button", { name: "Đăng nhập", exact: true })).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
 
-    if (width >= 768) {
-      const bounds = (await card.boundingBox())!;
-      expect(bounds.width).toBe(512);
-      expect(bounds.x + bounds.width / 2).toBeCloseTo(width / 2, 0);
+    await expect(artwork).toBeVisible();
+    await expect.poll(() => artwork.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+    const imageBounds = (await artwork.boundingBox())!;
+    const regionBounds = (await formRegion.boundingBox())!;
+    if (width >= 1024) {
+      expect(imageBounds.x).toBeCloseTo(regionBounds.x + regionBounds.width, 0);
+      expect(imageBounds.height).toBeCloseTo(regionBounds.height, 0);
+    } else {
+      expect(imageBounds.width).toBe(width);
+      expect(imageBounds.y + imageBounds.height).toBeCloseTo(regionBounds.y, 0);
     }
-
-    const buttons = providerNames.map((name) => page.getByRole("button", { name, exact: true }));
-    for (const [index, button] of buttons.entries()) {
-      await expect(button).toBeDisabled();
-      const icon = button.locator("svg");
-      await expect(icon).toBeVisible();
-      const iconBounds = await icon.boundingBox();
-      const labelBounds = await button.getByText(providerNames[index], { exact: true }).boundingBox();
-      const buttonBounds = (await button.boundingBox())!;
-      expect(iconBounds!.x + iconBounds!.width).toBeLessThan(labelBounds!.x);
-      expect(iconBounds!.x).toBeGreaterThanOrEqual(buttonBounds.x);
-      expect(labelBounds!.x + labelBounds!.width).toBeLessThanOrEqual(buttonBounds.x + buttonBounds.width);
-      expect(buttonBounds.height).toBeGreaterThanOrEqual(width < 640 ? 40 : 36);
-      expect(buttonBounds.height).toBeLessThanOrEqual(width < 640 ? 44 : 40);
-    }
-
-    const [first, second] = await Promise.all(buttons.slice(0, 2).map((button) => button.boundingBox()));
-    expect(first!.y).toBe(second!.y);
-    expect(first!.x).toBeLessThan(second!.x);
   }
 });
 
@@ -253,34 +360,28 @@ test("shares the responsive account layout and dark mode across both pages", asy
   await page.goto("/login");
 
   const accountNav = page.getByRole("navigation", { name: "Tài khoản" });
+  await expect(accountNav.getByRole("link")).toHaveCount(1);
   await accountNav.getByRole("link", { name: "Đăng ký" }).click();
-  await expect(accountNav.getByRole("link", { name: "Đăng ký" })).toHaveAttribute("aria-current", "page");
+  await expect(page).toHaveURL("/register");
+  await expect(accountNav.getByRole("link", { name: "Đăng nhập" })).toHaveAttribute("href", "/login");
 
   const registration = page.getByRole("region", { name: "Tạo tài khoản" });
-  const appleIcon = registration.getByRole("button", { name: "Apple" }).locator("svg");
   await expect(registration).toHaveCSS("background-color", "rgb(255, 250, 248)");
-  await expect(appleIcon).toHaveCSS("fill", "rgb(0, 0, 0)");
   for (const width of [320, 360, 768, 1280]) {
     await page.setViewportSize({ width, height: 800 });
     await expect(registration.getByLabel("Tên hiển thị")).toBeVisible();
-    await expect(registration.getByRole("button", { name: "Google" }).locator("svg")).toBeVisible();
-    await expect(registration.getByText(/Các nút bị mờ cần được cấu hình/)).toHaveCount(0);
+    await expect(registration.getByRole("button", { name: "Tạo tài khoản" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   }
 
-  const backdrop = page.locator(".digital-backdrop");
-  await expect(backdrop).toHaveCSS("background-color", "rgb(242, 237, 234)");
-
   await page.getByRole("switch", { name: "Chế độ tối" }).click();
   await expect(registration).toHaveCSS("background-color", "rgb(26, 26, 26)");
-  await expect(appleIcon).toHaveCSS("fill", "rgb(255, 255, 255)");
-  await expect(backdrop).toHaveCSS("background-color", "rgb(17, 17, 17)");
 
   await page.setViewportSize({ width: 360, height: 740 });
-  await expect(backdrop).toHaveCSS("background-image", /^radial-gradient/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
   await accountNav.getByRole("link", { name: "Đăng nhập" }).click();
-  await expect(accountNav.getByRole("link", { name: "Đăng nhập" })).toHaveAttribute("aria-current", "page");
+  await expect(page).toHaveURL("/login");
+  await expect(accountNav.getByRole("link", { name: "Đăng ký" })).toHaveAttribute("href", "/register");
   await expect(page.getByRole("region", { name: "Đăng nhập" })).toHaveCSS("background-color", "rgb(26, 26, 26)");
 });
 
@@ -290,52 +391,45 @@ test("requires onboarding and reflows learning and practice in light and dark mo
   const password = "TiengTrung2026!";
   await page.goto("/luyen-tap/on-tu-vung");
   await expect(page).toHaveURL("/login");
-  expect((await page.request.get("/api/auth/levels")).status()).toBe(401);
+  expect((await page.request.get("/api/users/levels")).status()).toBe(401);
   await page.goto("/register");
   await page.getByLabel("Tên hiển thị").fill(displayName);
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
+  const automaticLogin = page.waitForResponse((response) => response.url().endsWith("/api/users/login"));
   await page.getByRole("button", { name: "Tạo tài khoản" }).click();
+  expect((await automaticLogin).status()).toBe(200);
   await expect(page).toHaveURL("/");
   await page.getByRole("button", { name: "Đăng xuất" }).click();
   await expect(page).toHaveURL("/login");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
+  const login = page.waitForResponse((response) => response.url().endsWith("/api/users/login"));
   await page.getByRole("button", { name: "Đăng nhập" }).click();
+  const { accessToken } = await (await login).json();
   await expect(page).toHaveURL("/");
-  await page.goto("/luyen-tap");
+
+  await page.goto("/luyen-tap/trac-nghiem");
   await expect(page).toHaveURL("/");
+  await expect(page.getByRole("heading", { name: "Chọn trình độ hiện tại" })).toBeVisible();
 
   const greeting = page.getByRole("region", { name: `Chào ${displayName}` });
   const save = page.getByRole("button", { name: "Lưu và tiếp tục" });
   const hsk9 = page.getByRole("radio", { name: "HSK9", exact: true });
-  const scripts = Promise.withResolvers<void>();
-  await page.route(/\/_next\/static\/.*\.js(?:\?|$)/, async (route) => {
-    await scripts.promise;
-    await route.continue();
-  });
-  try {
-    await page.reload({ waitUntil: "commit" });
-    await expect(hsk9).toBeDisabled();
-  } finally {
-    scripts.resolve();
-    await page.unrouteAll({ behavior: "wait" });
-  }
-
+  const studyNav = page.getByRole("navigation", { name: "Không gian học" });
   await expect(hsk9).toBeEnabled();
   await expect(page.getByRole("radio")).toHaveCount(9);
   await expect(save).toBeDisabled();
-  await expect(greeting).toHaveCSS("background-image", "none");
-  await expect(greeting).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(greeting.locator("img")).toBeVisible();
+  await expect(studyNav.getByRole("link", { name: "Trang chủ" })).toHaveAttribute("aria-current", "page");
 
   for (const width of [320, 360, 768, 1280]) {
     await page.setViewportSize({ width, height: 800 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   }
 
-  const csrf = await (await page.request.get("/api/auth/csrf")).json();
-  const invalid = await page.request.post("/api/auth/me/level", {
-    headers: { [csrf.headerName]: csrf.token },
+  const invalid = await page.request.post("/api/users/me/level", {
+    headers: { Authorization: `Bearer ${accessToken}` },
     data: { levelId: 99 },
   });
   expect(invalid.status()).toBe(400);
@@ -346,26 +440,40 @@ test("requires onboarding and reflows learning and practice in light and dark mo
   await expect(save).toHaveCSS("background-color", "rgb(148, 190, 187)");
   await save.click();
   const learning = page.getByRole("region", { name: "Hoạt động học tập" });
-  await expect(learning.getByRole("article")).toHaveCount(3);
-  await expect(learning.getByRole("button", { name: "Bài học: chưa mở" })).toBeDisabled();
+  await expect(learning.getByRole("article")).toHaveCount(4);
+  await expect(learning.getByRole("link", { name: "Mở bài học" })).toHaveAttribute("href", "/bai-hoc");
   await expect(learning.getByRole("button", { name: "Luyện khẩu ngữ: chưa mở" })).toBeDisabled();
+  await expect(learning.getByRole("button", { name: "Kiểm tra lên level: chưa mở" })).toBeDisabled();
   await page.setViewportSize({ width: 360, height: 740 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 
+  const practiceProfileRequests: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/users/me") practiceProfileRequests.push(request.url());
+  });
   await learning.getByRole("link", { name: "Mở luyện tập" }).click();
   await expect(page).toHaveURL("/luyen-tap");
+  await expect(studyNav.getByRole("link", { name: "Luyện tập" })).toHaveAttribute("aria-current", "page");
   const activities = page.getByRole("region", { name: "Dạng bài luyện tập" });
   await expect(activities.getByRole("article")).toHaveCount(6);
   const disabled = activities.getByRole("button", { name: /chưa mở/ });
-  await expect(disabled).toHaveCount(5);
+  await expect(disabled).toHaveCount(4);
   for (const button of await disabled.all()) await expect(button).toBeDisabled();
 
   for (const width of [360, 1280]) {
     await page.setViewportSize({ width, height: 800 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   }
+  await activities.getByRole("link", { name: "Mở trắc nghiệm" }).click();
+  await expect(page).toHaveURL("/luyen-tap/trac-nghiem");
+  await expect(studyNav.getByRole("link", { name: "Luyện tập" })).toHaveAttribute("aria-current", "location");
+  await expect(page.getByRole("heading", { name: "Trắc nghiệm & Luyện tập tổng hợp" })).toBeVisible();
+  await page.getByRole("navigation", { name: "Điều hướng" }).getByRole("link", { name: "Luyện tập" }).click();
+  await expect(page).toHaveURL("/luyen-tap");
+
   await activities.getByRole("link", { name: "Mở ôn từ vựng" }).click();
   await expect(page).toHaveURL("/luyen-tap/on-tu-vung");
   await expect(page.getByRole("heading", { name: "Ôn từ vựng" })).toBeVisible();
   await expect(page.getByText(/Trình độ HSK9/)).toBeVisible();
+  expect(practiceProfileRequests).toHaveLength(1);
 });
